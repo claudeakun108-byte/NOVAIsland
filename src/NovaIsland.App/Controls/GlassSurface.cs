@@ -14,6 +14,9 @@ public sealed class GlassSurface : ContentControl
     public static readonly DependencyProperty IsOpaqueProperty = DependencyProperty.Register(
         nameof(IsOpaque), typeof(bool), typeof(GlassSurface), new PropertyMetadata(false));
 
+    public static readonly DependencyProperty HasBackdropProperty = DependencyProperty.Register(
+        nameof(HasBackdrop), typeof(bool), typeof(GlassSurface), new PropertyMetadata(false));
+
     private static readonly DependencyPropertyKey CornersPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(Corners), typeof(CornerRadius), typeof(GlassSurface), new PropertyMetadata(new CornerRadius(18)));
 
@@ -30,11 +33,18 @@ public sealed class GlassSurface : ContentControl
         set => SetValue(RadiusProperty, value);
     }
 
-    /// <summary>Solid fallback for when transparency is turned off or unsuitable.</summary>
+    /// <summary>Solid fallback for high contrast or when Windows transparency effects are off.</summary>
     public bool IsOpaque
     {
         get => (bool)GetValue(IsOpaqueProperty);
         set => SetValue(IsOpaqueProperty, value);
+    }
+
+    /// <summary>A blurred backdrop is drawn behind, so the body tint can be much lighter.</summary>
+    public bool HasBackdrop
+    {
+        get => (bool)GetValue(HasBackdropProperty);
+        set => SetValue(HasBackdropProperty, value);
     }
 
     public CornerRadius Corners => (CornerRadius)GetValue(CornersProperty);

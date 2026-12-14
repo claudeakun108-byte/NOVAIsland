@@ -1,0 +1,96 @@
+<UserControl x:Class="NovaIsland.App.Views.MusicView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             Width="584" Height="196" Focusable="False"
+             KeyboardNavigation.TabNavigation="Cycle">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </UserControl.Resources>
+    <Grid>
+        <!-- Empty state: media integration arrives in stage 1B. -->
+        <Grid Margin="24,0">
+            <Grid.Style>
+            <Style TargetType="Grid">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Music.IsPreview}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            </Grid.Style>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="112" Height="112" CornerRadius="22" Background="#14FFFFFF" BorderBrush="#2AFFFFFF"
+                        BorderThickness="1">
+                    <Viewbox Width="40" Height="40"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Music}" ></Path></Viewbox>
+                </Border>
+                <StackPanel Margin="22,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Belum ada musik" Style="{StaticResource Text.Title}" />
+                    <TextBlock Text="Sambungan ke pemutar Windows hadir di tahap 1B." Style="{StaticResource Text.Muted}" Margin="0,4,0,14" />
+                    <Button x:Name="PreviewMusicButton" Style="{StaticResource Button.Pill}" HorizontalAlignment="Left"
+                            Command="{Binding Music.StartPreviewCommand}" Content="Coba tampilan dengan data contoh" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <Grid Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}" Margin="20,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="156" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ContentControl Focusable="False" VerticalAlignment="Center"><Border Width="156" Height="156" CornerRadius="20" BorderThickness="1.5"
+        BorderBrush="{StaticResource Glass.Rim}">
+    <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.3,1">
+            <GradientStop Color="#2B3F8F" Offset="0" />
+            <GradientStop Color="#8C6FD1" Offset="0.45" />
+            <GradientStop Color="#F4A7B9" Offset="0.72" />
+            <GradientStop Color="#2A2455" Offset="1" />
+        </LinearGradientBrush>
+    </Border.Background>
+    <Viewbox Margin="52"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Music}" ></Path></Viewbox>
+</Border></ContentControl>
+            <StackPanel Grid.Column="1" Margin="22,0,22,0" VerticalAlignment="Center">
+                <Border HorizontalAlignment="Left" CornerRadius="9" Background="#33FFC857" BorderBrush="#66FFC857"
+        BorderThickness="1" Padding="8,1">
+    <TextBlock Text="PRATINJAU · DATA CONTOH" Foreground="#FFE2A6" FontSize="10" FontWeight="SemiBold" />
+</Border>
+                <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Title}" Margin="0,6,0,0" />
+                <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" />
+                <Slider Style="{StaticResource Seek}" Margin="0,8,0,0" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"
+                        Value="{Binding Music.PositionSeconds, Mode=TwoWay}" AutomationProperties.Name="Posisi lagu" />
+                <TextBlock Style="{StaticResource Text.Muted}" FontSize="11">
+                    <Run Text="{Binding Music.PositionText, Mode=OneWay}" /> / <Run Text="{Binding Music.DurationText, Mode=OneWay}" />
+                </TextBlock>
+                <DockPanel Margin="0,4,0,0" LastChildFill="False">
+                    <Button Style="{StaticResource Button.Ghost}" Command="{Binding Music.PreviousCommand}" AutomationProperties.Name="Sebelumnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Previous}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path></Button>
+                    <Button x:Name="PlayButton" Style="{StaticResource Button.Round}" Width="44" Height="44" Tag="22" Margin="10,0" Command="{Binding Music.PlayPauseCommand}" AutomationProperties.Name="Putar atau jeda">
+                        <Grid>
+                            <Path Data="{StaticResource Icon.Pause}" Fill="White" Width="24" Height="24" Visibility="{Binding Music.IsPlaying, Converter={StaticResource Show}}" />
+                            <Path Data="{StaticResource Icon.Play}" Fill="White" Width="24" Height="24">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Music.IsPlaying}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Grid>
+                    </Button>
+                    <Button Style="{StaticResource Button.Ghost}" Command="{Binding Music.NextCommand}" AutomationProperties.Name="Berikutnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Next}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path></Button>
+                    <Button x:Name="LyricsButton" DockPanel.Dock="Right" Style="{StaticResource Button.Pill}" Command="{Binding ShowLyricsCommand}" Content="Lirik  ›" />
+                    <Button DockPanel.Dock="Right" Margin="0,0,8,0" Style="{StaticResource Button.Pill}" Command="{Binding Music.StopPreviewCommand}" Content="Akhiri contoh" />
+                </DockPanel>
+            </StackPanel>
+        </Grid>
+
+        <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
+        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" ToolTip="Kembali"
+        AutomationProperties.Name="Kembali">
+    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+</Button>
+    </Grid>
+</UserControl>

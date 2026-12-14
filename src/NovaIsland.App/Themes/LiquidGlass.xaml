@@ -2,30 +2,102 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:NovaIsland.App.Controls">
 
-    <!-- Palette -->
-    <SolidColorBrush x:Key="Glass.Text" Color="#F2F5F8" />
-    <SolidColorBrush x:Key="Glass.TextMuted" Color="#A9B2BE" />
-    <SolidColorBrush x:Key="Glass.Accent" Color="#9CC7E8" />
-    <SolidColorBrush x:Key="Glass.InnerGlow" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="Glass.Opaque" Color="#FF15181D" />
+    <SolidColorBrush x:Key="Glass.Text" Color="#F6F9FF" />
+    <SolidColorBrush x:Key="Glass.TextMuted" Color="#B4C2E0" />
+    <SolidColorBrush x:Key="Glass.Accent" Color="#5CB6FF" />
+    <SolidColorBrush x:Key="Glass.Line" Color="#24FFFFFF" />
+    <FontFamily x:Key="Glass.Font">Segoe UI Variable Display, Segoe UI</FontFamily>
 
-    <LinearGradientBrush x:Key="Glass.Body" StartPoint="0,0" EndPoint="0.35,1">
-        <GradientStop Color="#EB262B34" Offset="0" />
-        <GradientStop Color="#EE14171D" Offset="0.55" />
-        <GradientStop Color="#F0191D25" Offset="1" />
+    <!-- Body tints. The frosted one is used over a blurred backdrop, the dense one without it. -->
+    <LinearGradientBrush x:Key="Glass.Dense" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#E61B2748" Offset="0" />
+        <GradientStop Color="#EA0C1330" Offset="0.55" />
+        <GradientStop Color="#E6141F45" Offset="1" />
     </LinearGradientBrush>
-
-    <LinearGradientBrush x:Key="Glass.Border" StartPoint="0,0" EndPoint="0.4,1">
-        <GradientStop Color="#80FFFFFF" Offset="0" />
-        <GradientStop Color="#1FFFFFFF" Offset="0.45" />
-        <GradientStop Color="#38FFFFFF" Offset="1" />
+    <LinearGradientBrush x:Key="Glass.Frosted" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#80233566" Offset="0" />
+        <GradientStop Color="#A60B1233" Offset="0.55" />
+        <GradientStop Color="#8C182858" Offset="1" />
     </LinearGradientBrush>
+    <SolidColorBrush x:Key="Glass.Opaque" Color="#FF111A36" />
 
-    <LinearGradientBrush x:Key="Glass.Specular" StartPoint="0,0" EndPoint="0,1">
+    <!-- Light: a sheen along the top, a reflection in two corners and a bright rim. -->
+    <LinearGradientBrush x:Key="Glass.Sheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#30FFFFFF" Offset="0" />
+        <GradientStop Color="#0AFFFFFF" Offset="0.28" />
+        <GradientStop Color="#00FFFFFF" Offset="0.55" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="Glass.GlintTop" Center="0.04,0" GradientOrigin="0.04,0" RadiusX="0.42" RadiusY="0.8">
+        <GradientStop Color="#38CFE4FF" Offset="0" />
+        <GradientStop Color="#00CFE4FF" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Glass.GlintBottom" Center="0.96,1.05" GradientOrigin="0.96,1.05" RadiusX="0.5"
+                         RadiusY="0.85">
+        <GradientStop Color="#405A8CFF" Offset="0" />
+        <GradientStop Color="#005A8CFF" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="Glass.Rim" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#E6FFFFFF" Offset="0" />
+        <GradientStop Color="#40C9DBFF" Offset="0.24" />
+        <GradientStop Color="#1AFFFFFF" Offset="0.62" />
+        <GradientStop Color="#B3A9C8FF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Glass.InnerRim" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#2EFFFFFF" Offset="0" />
-        <GradientStop Color="#05FFFFFF" Offset="0.75" />
-        <GradientStop Color="#00FFFFFF" Offset="1" />
+        <GradientStop Color="#05FFFFFF" Offset="0.5" />
+        <GradientStop Color="#24000000" Offset="1" />
     </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="Nova.Mark" StartPoint="0,1" EndPoint="1,0">
+        <GradientStop Color="#2D6BFF" Offset="0" />
+        <GradientStop Color="#54C8FF" Offset="0.55" />
+        <GradientStop Color="#B8E6FF" Offset="1" />
+    </LinearGradientBrush>
+    <Geometry x:Key="Nova.MarkPath">M3,21 C5.5,21 6.5,4 9.5,4 C12.500,4 12.5,20 15.5,20 C18.500,20 18.500,3 21,3</Geometry>
+
+    <Geometry x:Key="Icon.Music">M9,18 A3,3 0 1 1 3,18 A3,3 0 1 1 9,18 M9,18 V6 L20,3.5 V15.5 M20,15.5 A3,3 0 1 1 14,15.5 A3,3 0 1 1 20,15.5</Geometry>
+    <Geometry x:Key="Icon.Mosque">M3,21 H21 M5,21 V14 H19 V21 M6.5,14 C5,9 10,8.5 12,4 C14,8.5 19,9 17.5,14 M10,21 V18.5 A2,2 0 0 1 14,18.5 V21 M12,4 V2</Geometry>
+    <Geometry x:Key="Icon.Monitor">M3,5 H21 V16 H3 Z M8.5,20 H15.5 M12,16 V20</Geometry>
+    <Geometry x:Key="Icon.Gear">M15.5,12 A3.5,3.5 0 1 1 8.5,12 A3.5,3.5 0 1 1 15.5,12 M18,12 A6,6 0 1 1 6,12 A6,6 0 1 1 18,12 M12,3 V6 M12,18 V21 M3,12 H6 M18,12 H21 M5.6,5.6 L7.8,7.8 M16.2,16.2 L18.4,18.4 M18.4,5.6 L16.2,7.8 M7.8,16.2 L5.6,18.4</Geometry>
+    <Geometry x:Key="Icon.Wifi">M3,9.5 C8,4.5 16,4.5 21,9.5 M6,13 C9.5,9.7 14.5,9.7 18,13 M9,16.4 C10.8,14.8 13.2,14.8 15,16.4 M12,19.6 L12.01,19.6</Geometry>
+    <Geometry x:Key="Icon.WifiOff">M3,9.5 C8,4.5 16,4.5 21,9.5 M6,13 C9.5,9.7 14.5,9.7 18,13 M12,19.6 L12.01,19.6 M4,3 L20,21</Geometry>
+    <Geometry x:Key="Icon.Pulse">M4,4 V20 H20 M7,15 L10.5,10.5 L13.5,13 L19,7</Geometry>
+    <Geometry x:Key="Icon.ChevronDown">M6,9 L12,15 L18,9</Geometry>
+    <Geometry x:Key="Icon.ChevronRight">M9,6 L15,12 L9,18</Geometry>
+    <Geometry x:Key="Icon.ChevronLeft">M15,6 L9,12 L15,18</Geometry>
+    <Geometry x:Key="Icon.Close">M6.5,6.5 L17.5,17.5 M17.5,6.5 L6.5,17.5</Geometry>
+    <Geometry x:Key="Icon.Play">M8,5 L19,12 L8,19 Z</Geometry>
+    <Geometry x:Key="Icon.Pause">M7,5 H10 V19 H7 Z M14,5 H17 V19 H14 Z</Geometry>
+    <Geometry x:Key="Icon.Previous">M18,6 L9.5,12 L18,18 Z M6,6 V18</Geometry>
+    <Geometry x:Key="Icon.Next">M6,6 L14.5,12 L6,18 Z M18,6 V18</Geometry>
+    <Geometry x:Key="Icon.Plug">M9,3 V8 M15,3 V8 M6,8 H18 V11 A6,6 0 0 1 6,11 Z M12,17 V21</Geometry>
+
+    <Style x:Key="Icon" TargetType="Path">
+        <Setter Property="Stroke" Value="{StaticResource Glass.Text}" />
+        <Setter Property="StrokeThickness" Value="1.7" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <Style x:Key="Text.Title" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Text.Body" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Text.Muted" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+        <Setter Property="Foreground" Value="{StaticResource Glass.TextMuted}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
 
     <!-- Shadows are stacked translucent borders: no bitmap effects to re-render during animation. -->
     <Style TargetType="controls:GlassSurface">
@@ -34,31 +106,37 @@
             <Setter.Value>
                 <ControlTemplate TargetType="controls:GlassSurface">
                     <Grid>
-                        <Border x:Name="Shadow3" Margin="-6,-2,-6,-9" Background="#0C000000"
+                        <Border Margin="-10,-2,-10,-14" Background="#07000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border x:Name="Shadow2" Margin="-3,0,-3,-5" Background="#16000000"
+                        <Border Margin="-7,-1,-7,-10" Background="#0B000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border x:Name="Shadow1" Margin="-1,1,-1,-2" Background="#24000000"
+                        <Border Margin="-4,0,-4,-7" Background="#10000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border x:Name="Body" Background="{StaticResource Glass.Body}"
+                        <Border Margin="-2,1,-2,-4" Background="#18000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border x:Name="Body" Background="{StaticResource Glass.Dense}"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
                         <Grid x:Name="PART_Content">
-                            <Border x:Name="Specular" Height="30" VerticalAlignment="Top" Margin="10,1,10,0"
-                                    CornerRadius="16" Background="{StaticResource Glass.Specular}"
-                                    IsHitTestVisible="False" />
+                            <Grid x:Name="Light" IsHitTestVisible="False">
+                                <Rectangle Fill="{StaticResource Glass.Sheen}" />
+                                <Rectangle Fill="{StaticResource Glass.GlintTop}" />
+                                <Rectangle Fill="{StaticResource Glass.GlintBottom}" />
+                            </Grid>
                             <ContentPresenter />
                         </Grid>
-                        <Border Margin="1" BorderThickness="1" BorderBrush="{StaticResource Glass.InnerGlow}"
+                        <Border Margin="1.5" BorderThickness="1" BorderBrush="{StaticResource Glass.InnerRim}"
                                 IsHitTestVisible="False"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border BorderThickness="1" BorderBrush="{StaticResource Glass.Border}"
-                                IsHitTestVisible="False"
+                        <Border BorderThickness="1.5" BorderBrush="{StaticResource Glass.Rim}" IsHitTestVisible="False"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="HasBackdrop" Value="True">
+                            <Setter TargetName="Body" Property="Background" Value="{StaticResource Glass.Frosted}" />
+                        </Trigger>
                         <Trigger Property="IsOpaque" Value="True">
                             <Setter TargetName="Body" Property="Background" Value="{StaticResource Glass.Opaque}" />
-                            <Setter TargetName="Specular" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Light" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -66,28 +144,147 @@
         </Setter>
     </Style>
 
-    <Style x:Key="Glass.Button" TargetType="Button">
+    <!-- Buttons take keyboard focus only in keyboard mode, so a mouse click never pulls focus to the island. -->
+    <Style x:Key="Focus.Ring">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-2" RadiusX="14" RadiusY="14" Stroke="{StaticResource Glass.Accent}"
+                               StrokeThickness="2" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Button.Base" TargetType="Button">
         <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Height" Value="28" />
-        <Setter Property="Padding" Value="12,0" />
-        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="#16FFFFFF" />
+        <Setter Property="BorderBrush" Value="#26FFFFFF" />
+        <Setter Property="Tag" Value="16" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Focusable" Value="{Binding RelativeSource={RelativeSource Self}, Path=(controls:KeyboardMode.IsEnabled)}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Ring}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Back" CornerRadius="14" Background="#14FFFFFF" BorderThickness="1"
-                            BorderBrush="#1FFFFFFF" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <ScaleTransform x:Name="Press" />
+                        </Grid.RenderTransform>
+                        <Border x:Name="Back" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static controls:Converters.ToCorner}}"
+                                Background="{TemplateBinding Background}" BorderThickness="1"
+                                BorderBrush="{TemplateBinding BorderBrush}" />
+                        <Border x:Name="Hover" CornerRadius="{Binding CornerRadius, ElementName=Back}" Background="#FFFFFF"
+                                Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="#2AFFFFFF" />
+                            <Setter TargetName="Hover" Property="Opacity" Value="0.1" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Back" Property="Background" Value="#3DFFFFFF" />
+                            <Setter TargetName="Press" Property="ScaleX" Value="0.95" />
+                            <Setter TargetName="Press" Property="ScaleY" Value="0.95" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Button.Round" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Width" Value="52" />
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Tag" Value="26" />
+    </Style>
+    <Style x:Key="Button.Ghost" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Tag" Value="17" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style x:Key="Button.Pill" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+
+    <Style x:Key="Toggle" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="{Binding RelativeSource={RelativeSource Self}, Path=(controls:KeyboardMode.IsEnabled)}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Ring}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <DockPanel Background="Transparent" LastChildFill="True">
+                        <Grid DockPanel.Dock="Right" Width="38" Height="22">
+                            <Border x:Name="Track" CornerRadius="11" Background="#2EFFFFFF" />
+                            <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left"
+                                     Margin="3,0" />
+                        </Grid>
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="#2F8CFF" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SeekThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Ellipse Width="10" Height="10" Fill="White" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SeekPart" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Grid Background="Transparent">
+                        <Border Height="4" Background="{TemplateBinding Background}" CornerRadius="2" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Seek" TargetType="Slider">
+        <Setter Property="Height" Value="14" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="SmallChange" Value="5" />
+        <Setter Property="Focusable" Value="{Binding RelativeSource={RelativeSource Self}, Path=(controls:KeyboardMode.IsEnabled)}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Ring}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Track x:Name="PART_Track">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Style="{StaticResource SeekPart}" Background="#4FB0FF"
+                                          Command="Slider.DecreaseLarge" />
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb Style="{StaticResource SeekThumb}" />
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Style="{StaticResource SeekPart}" Background="#2EFFFFFF"
+                                          Command="Slider.IncreaseLarge" />
+                        </Track.IncreaseRepeatButton>
+                    </Track>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

@@ -1,0 +1,25 @@
+<UserControl x:Class="NovaIsland.App.Views.IslandView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             xmlns:views="clr-namespace:NovaIsland.App.Views"
+             Width="720" Height="300" Focusable="False" UseLayoutRounding="False"
+             FontFamily="{StaticResource Glass.Font}" TextOptions.TextFormattingMode="Ideal">
+    <Grid>
+        <!-- Blurred copy of what lies behind the window, clipped to the island. -->
+        <Image x:Name="Backdrop" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"
+               RenderOptions.BitmapScalingMode="HighQuality" />
+        <controls:GlassSurface x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,8,0,0">
+            <Grid>
+                <Rectangle x:Name="HoverLight" Fill="White" Opacity="0" IsHitTestVisible="False" />
+                <views:CompactView x:Name="Compact" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:HomeView x:Name="Home" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:MusicView x:Name="Music" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:LyricsView x:Name="Lyrics" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:PrayerView x:Name="Prayer" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:SettingsView x:Name="SettingsPage" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:NotificationView x:Name="Notice" VerticalAlignment="Top" HorizontalAlignment="Center" />
+            </Grid>
+        </controls:GlassSurface>
+    </Grid>
+</UserControl>

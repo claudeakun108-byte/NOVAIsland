@@ -1,0 +1,85 @@
+<UserControl x:Class="NovaIsland.App.Views.LyricsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             Width="584" Height="214" Focusable="False"
+             KeyboardNavigation.TabNavigation="Cycle">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </UserControl.Resources>
+    <Grid>
+        <Grid>
+            <Grid.Style>
+            <Style TargetType="Grid">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Music.IsPreview}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            </Grid.Style>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Lirik belum tersedia" Style="{StaticResource Text.Title}" HorizontalAlignment="Center" />
+                <TextBlock Text="Sumber lirik berlisensi akan ditambahkan di tahap 1B." Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}" Margin="22,18,22,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="28" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="132" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ContentControl Focusable="False" VerticalAlignment="Top"><Border Width="132" Height="132" CornerRadius="20" BorderThickness="1.5"
+        BorderBrush="{StaticResource Glass.Rim}">
+    <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.3,1">
+            <GradientStop Color="#2B3F8F" Offset="0" />
+            <GradientStop Color="#8C6FD1" Offset="0.45" />
+            <GradientStop Color="#F4A7B9" Offset="0.72" />
+            <GradientStop Color="#2A2455" Offset="1" />
+        </LinearGradientBrush>
+    </Border.Background>
+    <Viewbox Margin="44"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Music}" ></Path></Viewbox>
+</Border></ContentControl>
+            <StackPanel Grid.Column="1" Margin="20,0,28,0" VerticalAlignment="Center">
+                <Border HorizontalAlignment="Left" CornerRadius="9" Background="#33FFC857" BorderBrush="#66FFC857"
+        BorderThickness="1" Padding="8,1">
+    <TextBlock Text="PRATINJAU · LIRIK CONTOH" Foreground="#FFE2A6" FontSize="10" FontWeight="SemiBold" />
+</Border>
+                <StackPanel x:Name="Lines" Margin="0,10,0,0">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="LineShift" />
+                    </StackPanel.RenderTransform>
+                    <TextBlock Text="{Binding Music.PreviousLine}" Style="{StaticResource Text.Muted}" FontSize="13" Opacity="0.65" Height="24" Padding="12,3" />
+                    <Border CornerRadius="10" Height="38" Margin="0,2">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#553C8DFF" Offset="0" />
+                                <GradientStop Color="#003C8DFF" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Title}" FontSize="17" VerticalAlignment="Center" Margin="12,0" />
+                    </Border>
+                    <TextBlock Text="{Binding Music.NextLine}" Style="{StaticResource Text.Muted}" FontSize="13" Height="24" Padding="12,3" />
+                </StackPanel>
+            </StackPanel>
+            <DockPanel Grid.Row="1" Grid.ColumnSpan="2">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Muted}" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <Run Text="{Binding Music.PositionText, Mode=OneWay}" /> / <Run Text="{Binding Music.DurationText, Mode=OneWay}" />
+                </TextBlock>
+                <Slider Style="{StaticResource Seek}" VerticalAlignment="Center" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"
+                        Value="{Binding Music.PositionSeconds, Mode=TwoWay}" AutomationProperties.Name="Posisi lagu" />
+            </DockPanel>
+        </Grid>
+
+        <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
+        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" ToolTip="Sembunyikan lirik"
+        AutomationProperties.Name="Sembunyikan lirik">
+    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+</Button>
+    </Grid>
+</UserControl>

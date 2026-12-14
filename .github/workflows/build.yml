@@ -37,3 +37,33 @@ jobs:
           name: smoke-test
           path: smoke-output/
           if-no-files-found: ignore
+
+  # Copies the CI screenshots to a separate branch so they can be viewed with plain Git.
+  screenshots:
+    needs: windows
+    if: always() && startsWith(github.ref, 'refs/heads/feature/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-test
+          path: smoke-test
+
+      - name: Commit screenshots to ci/screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q branch && cd branch
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin ci/screenshots; then
+            git checkout -q -b ci/screenshots FETCH_HEAD
+          else
+            git checkout -q --orphan ci/screenshots
+          fi
+          rm -rf latest && mkdir latest && cp ../smoke-test/*.png latest/
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -q -m "Screenshots for ${GITHUB_SHA}" || exit 0
+          git push -q origin ci/screenshots

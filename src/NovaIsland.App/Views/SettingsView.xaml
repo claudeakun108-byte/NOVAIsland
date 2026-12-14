@@ -1,0 +1,25 @@
+<UserControl x:Class="NovaIsland.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             Width="560" Height="244" Focusable="False"
+             KeyboardNavigation.TabNavigation="Cycle">
+    <Grid Margin="0">
+        <TextBlock Text="Pengaturan" Style="{StaticResource Text.Title}" Margin="28,16,0,0" VerticalAlignment="Top" />
+        <StackPanel Margin="28,54,28,0" VerticalAlignment="Top">
+            <CheckBox x:Name="BlurToggle" Style="{StaticResource Toggle}" Height="34" IsChecked="{Binding Settings.LiveBlur}" Content="Blur latar langsung (island tidak ikut di screenshot)" />
+            <CheckBox x:Name="AnimationToggle" Style="{StaticResource Toggle}" Height="34" IsChecked="{Binding Settings.Animations}" Content="Animasi halus" />
+            <CheckBox x:Name="FullScreenToggle" Style="{StaticResource Toggle}" Height="34" IsChecked="{Binding Settings.HideInFullScreen}" Content="Sembunyikan saat aplikasi layar penuh" />
+            <CheckBox x:Name="NoticeToggle" Style="{StaticResource Toggle}" Height="34" IsChecked="{Binding Settings.Notifications}" Content="Notifikasi daya dan jaringan" />
+        </StackPanel>
+        <TextBlock Text="Ctrl+Alt+N membuka island dengan keyboard · Esc menutup" Style="{StaticResource Text.Muted}" FontSize="11"
+                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="28,0,0,19" />
+        <Button x:Name="QuitButton" Style="{StaticResource Button.Pill}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,22,12" Content="Keluar" />
+        <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
+        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" ToolTip="Kembali"
+        AutomationProperties.Name="Kembali">
+    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+</Button>
+    </Grid>
+</UserControl>
