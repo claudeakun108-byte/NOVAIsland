@@ -48,7 +48,7 @@ $app = Start-Process $Exe -PassThru
 try {
     Start-Sleep -Seconds 6
     Check 'process stays running' (-not $app.HasExited)
-    $h = [Nova.Win32]::FindWindowW($null, 'NOVA Island')
+    $h = [Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')
     Check 'window exists' ($h -ne [IntPtr]::Zero)
 
     $r = New-Object Nova.Win32+RECT
