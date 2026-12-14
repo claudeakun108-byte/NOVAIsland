@@ -106,13 +106,25 @@
             <Setter.Value>
                 <ControlTemplate TargetType="controls:GlassSurface">
                     <Grid>
-                        <Border Margin="-10,-2,-10,-14" Background="#07000515"
+                        <Border Margin="-12.0,-2.1,-12.0,-15.3" Background="#05000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border Margin="-7,-1,-7,-10" Background="#0B000515"
+                        <Border Margin="-10.8,-1.7,-10.8,-13.9" Background="#05000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border Margin="-4,0,-4,-7" Background="#10000515"
+                        <Border Margin="-9.6,-1.4,-9.6,-12.5" Background="#05000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border Margin="-2,1,-2,-4" Background="#18000515"
+                        <Border Margin="-8.4,-1.0,-8.4,-11.2" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-7.2,-0.7,-7.2,-9.8" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-6.0,-0.3,-6.0,-8.4" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-4.8,0.1,-4.8,-7.0" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-3.6,0.4,-3.6,-5.6" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-2.4,0.8,-2.4,-4.3" Background="#05000515"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border Margin="-1.2,1.1,-1.2,-2.9" Background="#05000515"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
                         <Border x:Name="Body" Background="{StaticResource Glass.Dense}"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />

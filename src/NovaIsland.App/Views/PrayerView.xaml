@@ -10,8 +10,15 @@
     <Grid>
         <ContentControl Focusable="False" Margin="10,0,0,1" IsHitTestVisible="False" VerticalAlignment="Bottom"><Viewbox Width="132" Height="150" VerticalAlignment="Bottom" HorizontalAlignment="Left" Opacity="0.55"
          Stretch="Uniform">
-    <Path Width="100" Height="120" Fill="#A9C1FF"
-          Data="M6,120 V34 L9,22 L12,34 V120 Z M5,52 H13 V56 H5 Z M22,120 V88 C22,72 30,66 40,60 C50,54 54,48 56,36 C58,48 62,54 72,60 C82,66 90,72 90,88 V120 H66 V106 C66,92 46,92 46,106 V120 Z M55,26 H57 V38 H55 Z" />
+    <Path Width="100" Height="120"
+          Data="M6,120 V34 L9,22 L12,34 V120 Z M5,52 H13 V56 H5 Z M22,120 V88 C22,72 30,66 40,60 C50,54 54,48 56,36 C58,48 62,54 72,60 C82,66 90,72 90,88 V120 H66 V106 C66,92 46,92 46,106 V120 Z M55,26 H57 V38 H55 Z M56,14 A6,6 0 1 0 62,23 A5,5 0 1 1 56,14 Z">
+        <Path.Fill>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#E6D4E2FF" Offset="0" />
+                <GradientStop Color="#665F7FD6" Offset="1" />
+            </LinearGradientBrush>
+        </Path.Fill>
+    </Path>
 </Viewbox></ContentControl>
 
         <Grid Margin="150,0,40,0">

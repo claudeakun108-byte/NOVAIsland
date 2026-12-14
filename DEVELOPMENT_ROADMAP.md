@@ -7,7 +7,11 @@ Stages are completed one at a time. A box is ticked only when there is evidence 
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Core island and Liquid Glass foundation | Implemented; awaiting manual check |
-| 2 | Music island | Not started |
+| 1A | UI/UX redesign | Implemented; awaiting manual check |
+| 1B | Music island and lyrics | Not started |
+| 1C | Prayer island | Not started |
+| 1D | Integration and QA | Not started |
+| 2 | Music island | Now stage 1B |
 | 3 | Windows notifications | Not started |
 | 4 | System monitor | Not started |
 | 5 | Quick controls | Not started |
@@ -35,4 +39,9 @@ Stages are completed one at a time. A box is ticked only when there is evidence 
 
 ## Decided: glass effect
 
-Stage 1 uses a translucent gradient surface without desktop blur. Revisit only if a prototype with real blur is stable on the target device.
+Stage 1A draws a blurred copy of the screen under translucent glass, with a setting to turn it off. Revisit if it costs too much or looks wrong on the target device.
+
+## Open for stage 1B and 1C
+
+- Lyrics need a source whose terms allow this use. None is chosen yet.
+- Prayer times need a documented calculation method, checked against an official Indonesian schedule before release.

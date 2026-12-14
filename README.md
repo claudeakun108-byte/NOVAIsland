@@ -2,15 +2,18 @@
 
 An original Dynamic Island-style desktop application for Windows.
 
-> **Status:** Stage 1 (core island and glass foundation) is implemented and passes CI on Windows. It still needs a manual check on the target device. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> **Status:** Stage 1A (UI/UX redesign) is implemented and passes CI on Windows. It still needs a manual check on the target device. Music (1B) and prayer times (1C) are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## What works today
 
-- A floating pill at the top centre of the screen, showing the time
-- Click to expand; close with **Tutup** or by clicking outside
-- Expanded panel: date, time, power source and battery, network availability
-- **Pindah layar** (shown with more than one monitor) and **Keluar**
+- Compact pill with time, date, network and battery
+- Expanded panel with shortcuts, greeting, battery, network and live CPU use
+- Settings: live blur, animations, hide in full screen, notifications (saved between runs)
+- Short notices when the charger or network changes
+- Ctrl+Alt+N opens the island for keyboard use; Esc or a click outside closes it
 - Starting the app again opens the panel of the running copy
+
+**Preview only:** the Music, Lyrics and Prayer pages show an empty state. A button loads clearly labelled sample data so the layout and controls can be tried. No media player is read, no lyrics are fetched and no prayer time is calculated.
 
 The interface text is in Indonesian.
 
@@ -47,11 +50,19 @@ dotnet run --project tests/NovaIsland.Core.Tests -c Release
 dotnet run --project src/NovaIsland.App -c Release
 ```
 
-The UI smoke test moves the mouse and clicks, so leave the computer alone while it runs. Close any running copy first.
+The UI smoke test uses the mouse and keyboard, so leave the computer alone while it runs. Close any running copy first.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows/NovaIsland.exe
 ```
+
+To draw every state into `design-sheet.png` without opening the island:
+
+```powershell
+src/NovaIsland.App/bin/Release/net10.0-windows/NovaIsland.exe --render-previews preview
+```
+
+CI saves its screenshots to the `ci/screenshots` branch, in `latest/`.
 
 Logs: `%LOCALAPPDATA%\NovaIsland\logs\nova.log`
 
@@ -59,19 +70,19 @@ Logs: `%LOCALAPPDATA%\NovaIsland\logs\nova.log`
 
 | Path | Contents |
 |---|---|
-| `src/NovaIsland.Core` | No UI dependency: view models, island geometry, spring curve, placement maths, logger |
-| `src/NovaIsland.App` | WPF window, glass control and theme, Windows integration |
-| `tests/NovaIsland.Core.Tests` | Console test runner with no packages |
-| `tests/smoke` | Launches the real app and clicks through it |
-
-New features plug into the panel by implementing `IIslandModule`, adding it to `IslandViewModel.Modules` and giving it a `DataTemplate`.
+| `src/NovaIsland.Core` | No UI dependency: view models, island states and geometry, lyric and prayer logic, settings, blur, logger |
+| `src/NovaIsland.App/Themes`, `Controls` | Glass design system |
+| `src/NovaIsland.App/Animations`, `Views/IslandView` | Shape morphing and page transitions |
+| `src/NovaIsland.App/Views` | One view per island state |
+| `src/NovaIsland.App/Services`, `IslandWindow` | Windows integration |
+| `tests` | Console unit tests and the UI smoke test |
 
 ## Technical decisions
 
-- **Glass without desktop blur.** The look comes from gradients, a highlight border and layered shadows. Windows system backdrops apply to a rectangular window and do not combine easily with a free-form transparent capsule.
+- **Live blur.** The app copies the screen behind its window, blurs a small version and draws it under the glass: about 10 times a second while open, every 2 seconds when compact. For this the window is excluded from screen capture, so **the island does not appear in screenshots, recordings or screen sharing while live blur is on**. The pixels are never saved or sent. Turn it off in Pengaturan; the glass then stays translucent without blur.
 - **Fixed-size transparent window.** Only the island inside it animates. Fully transparent areas pass clicks through.
-- **No focus stealing.** The window never activates, so there is no keyboard control yet.
-- **No polling.** The clock wakes once a minute; everything else reacts to Windows messages and events. A mouse hook exists only while the panel is open.
+- **Focus.** A mouse click never takes focus from your app. Only Ctrl+Alt+N makes the island focusable.
+- **Timers** run only while something visible changes (clock, CPU, preview), plus the live blur above. A mouse hook exists only while a panel is open.
 - **Fallbacks.** Solid surface when transparency effects are off or high contrast is on; no animation when Windows animations are off or there is no hardware rendering.
 
 ## Contributing
