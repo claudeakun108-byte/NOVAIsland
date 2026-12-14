@@ -1,0 +1,92 @@
+<Window x:Class="NovaIsland.App.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+        xmlns:island="clr-namespace:NovaIsland.Core.Island;assembly=NovaIsland.Core"
+        Title="NOVA Island"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI Variable Display, Segoe UI" TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="False">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type island:StatusModule}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="22" />
+                    <RowDefinition Height="22" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Daya" Foreground="{StaticResource Glass.TextMuted}" />
+                <TextBlock Grid.Column="1" Text="{Binding Power}" Foreground="{StaticResource Glass.Text}" />
+                <TextBlock Grid.Row="1" Text="Jaringan" Foreground="{StaticResource Glass.TextMuted}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Network}"
+                           Foreground="{StaticResource Glass.Text}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <controls:GlassSurface x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Center"
+                               Margin="0,8,0,0" RenderTransformOrigin="0.5,0.5">
+            <controls:GlassSurface.RenderTransform>
+                <ScaleTransform x:Name="HoverScale" />
+            </controls:GlassSurface.RenderTransform>
+            <Grid>
+                <!-- Compact -->
+                <Grid x:Name="CompactLayer" Background="Transparent" Cursor="Hand"
+                      AutomationProperties.Name="Buka NOVA Island">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource Glass.Accent}" Margin="0,0,9,0" />
+                        <TextBlock Text="{Binding Time}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Glass.Text}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Expanded: laid out at full size and revealed by the island's clip. -->
+                <Grid x:Name="PanelLayer" Width="360" Height="236" VerticalAlignment="Top"
+                      HorizontalAlignment="Center" Visibility="Collapsed">
+                    <Grid Margin="22,14,22,16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="66" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="28" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="N O V A" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Glass.Accent}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource Glass.Button}"
+                                Command="{Binding CollapseCommand}" Content="Tutup" />
+
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Time}" FontSize="32" FontWeight="Light"
+                                       Foreground="{StaticResource Glass.Text}" />
+                            <TextBlock Text="{Binding Date}" FontSize="12"
+                                       Foreground="{StaticResource Glass.TextMuted}" />
+                        </StackPanel>
+
+                        <!-- Module area: one card per IIslandModule. -->
+                        <ItemsControl Grid.Row="2" ItemsSource="{Binding Modules}" Focusable="False"
+                                      Margin="0,4,0,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="14" Background="#0DFFFFFF" Padding="12,6">
+                                        <ContentPresenter Content="{Binding}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button x:Name="DisplayButton" Grid.Row="3" HorizontalAlignment="Left"
+                                Style="{StaticResource Glass.Button}" Content="Pindah layar" />
+                        <Button x:Name="QuitButton" Grid.Row="3" HorizontalAlignment="Right"
+                                Style="{StaticResource Glass.Button}" Content="Keluar" />
+                    </Grid>
+                </Grid>
+            </Grid>
+        </controls:GlassSurface>
+    </Grid>
+</Window>

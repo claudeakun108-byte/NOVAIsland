@@ -1,0 +1,95 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:NovaIsland.App.Controls">
+
+    <!-- Palette -->
+    <SolidColorBrush x:Key="Glass.Text" Color="#F2F5F8" />
+    <SolidColorBrush x:Key="Glass.TextMuted" Color="#A9B2BE" />
+    <SolidColorBrush x:Key="Glass.Accent" Color="#9CC7E8" />
+    <SolidColorBrush x:Key="Glass.InnerGlow" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Glass.Opaque" Color="#FF15181D" />
+
+    <LinearGradientBrush x:Key="Glass.Body" StartPoint="0,0" EndPoint="0.35,1">
+        <GradientStop Color="#EB262B34" Offset="0" />
+        <GradientStop Color="#EE14171D" Offset="0.55" />
+        <GradientStop Color="#F0191D25" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="Glass.Border" StartPoint="0,0" EndPoint="0.4,1">
+        <GradientStop Color="#80FFFFFF" Offset="0" />
+        <GradientStop Color="#1FFFFFFF" Offset="0.45" />
+        <GradientStop Color="#38FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="Glass.Specular" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2EFFFFFF" Offset="0" />
+        <GradientStop Color="#05FFFFFF" Offset="0.75" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Shadows are stacked translucent borders: no bitmap effects to re-render during animation. -->
+    <Style TargetType="controls:GlassSurface">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:GlassSurface">
+                    <Grid>
+                        <Border x:Name="Shadow3" Margin="-6,-2,-6,-9" Background="#0C000000"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border x:Name="Shadow2" Margin="-3,0,-3,-5" Background="#16000000"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border x:Name="Shadow1" Margin="-1,1,-1,-2" Background="#24000000"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border x:Name="Body" Background="{StaticResource Glass.Body}"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Grid x:Name="PART_Content">
+                            <Border x:Name="Specular" Height="30" VerticalAlignment="Top" Margin="10,1,10,0"
+                                    CornerRadius="16" Background="{StaticResource Glass.Specular}"
+                                    IsHitTestVisible="False" />
+                            <ContentPresenter />
+                        </Grid>
+                        <Border Margin="1" BorderThickness="1" BorderBrush="{StaticResource Glass.InnerGlow}"
+                                IsHitTestVisible="False"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Border BorderThickness="1" BorderBrush="{StaticResource Glass.Border}"
+                                IsHitTestVisible="False"
+                                CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsOpaque" Value="True">
+                            <Setter TargetName="Body" Property="Background" Value="{StaticResource Glass.Opaque}" />
+                            <Setter TargetName="Specular" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Glass.Button" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" CornerRadius="14" Background="#14FFFFFF" BorderThickness="1"
+                            BorderBrush="#1FFFFFFF" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="#2AFFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="#3DFFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
