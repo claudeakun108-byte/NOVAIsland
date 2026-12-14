@@ -1,0 +1,47 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Aa]rtifacts/
+publish/
+
+# Visual Studio, Rider, VS Code
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# WPF temporary projects
+*_wpftmp.*
+
+# Test and coverage output
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+
+# NuGet packages
+*.nupkg
+*.snupkg
+
+# Logs, dumps, performance sessions
+*.log
+*.binlog
+*.dmp
+*.etl
+*.diagsession
+
+# Signing keys and local secrets
+*.pfx
+*.snk
+.env
+appsettings.*.local.json
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
