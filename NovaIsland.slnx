@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NovaIsland.App/NovaIsland.App.csproj" />
+    <Project Path="src/NovaIsland.Core/NovaIsland.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NovaIsland.Core.Tests/NovaIsland.Core.Tests.csproj" />
+  </Folder>
+</Solution>
