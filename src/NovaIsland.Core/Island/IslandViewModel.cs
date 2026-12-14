@@ -55,7 +55,6 @@ public sealed class IslandViewModel : ObservableObject
     private static readonly CultureInfo DateCulture = CultureInfo.GetCultureInfo("id-ID");
 
     private bool _isExpanded;
-    private bool _hasMultipleDisplays;
     private string _time = "";
     private string _date = "";
 
@@ -79,12 +78,6 @@ public sealed class IslandViewModel : ObservableObject
     {
         get => _isExpanded;
         private set => Set(ref _isExpanded, value);
-    }
-
-    public bool HasMultipleDisplays
-    {
-        get => _hasMultipleDisplays;
-        set => Set(ref _hasMultipleDisplays, value);
     }
 
     public string Time

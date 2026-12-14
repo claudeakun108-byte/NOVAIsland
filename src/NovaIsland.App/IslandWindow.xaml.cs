@@ -170,7 +170,6 @@ public partial class IslandWindow : Window
         }
 
         var monitors = Monitors.All();
-        _viewModel.HasMultipleDisplays = monitors.Count > 1;
         DisplayButton.Visibility = monitors.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (monitors.Count == 0)
         {
@@ -178,7 +177,8 @@ public partial class IslandWindow : Window
         }
 
         var monitor = monitors.FirstOrDefault(m => m.Device == _monitorDevice) ?? monitors[0];
-        var bounds = Placement.TopCenter(monitor.WorkArea, Width, Height, monitor.Dpi);
+        var bounds = Placement.TopCenter(
+            monitor.WorkArea, IslandGeometry.HostWidth, IslandGeometry.HostHeight, monitor.Dpi);
         NativeMethods.SetWindowPos(_source.Handle, NativeMethods.HwndTopMost,
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
     }
