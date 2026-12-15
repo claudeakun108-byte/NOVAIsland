@@ -4,141 +4,210 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using NovaIsland.App.Animations;
+using NovaIsland.App.Theming;
 using NovaIsland.App.Views;
 using NovaIsland.Core.Island;
 using NovaIsland.Core.Rendering;
+using NovaIsland.Core.Settings;
+using NovaIsland.Core.Theming;
 
 namespace NovaIsland.App.Rendering;
 
 /// <summary>
-/// Renders the real views, with sample values, over a drawn wallpaper into one design sheet. The wallpaper is
-/// blurred with the same code as the live backdrop.
+/// Renders the real views with sample values over drawn wallpapers into PNG sheets. Wallpapers are blurred with
+/// the same code as the app, and adaptive themes are derived from the drawn wallpaper, as at run time.
 /// </summary>
 internal static class PreviewRenderer
 {
-    private const int Width = 1440;
-    private const int Height = 1180;
-    private const int TileHeight = 292;
+    private const int TileWidth = 760;
+
+    private sealed record Tile(
+        string Label, IslandState State, Action<IslandViewModel>? Setup = null, int Wallpaper = 0, int Height = 0);
 
     public static void Render(string directory)
     {
-        var wallpaper = DrawWallpaper();
-        var canvas = new Canvas { Width = Width, Height = Height };
-        canvas.Children.Add(new Image { Source = wallpaper, Width = Width, Height = Height });
+        Directory.CreateDirectory(directory);
+        var preview = (IslandViewModel v) => { v.Music.StartPreviewCommand.Execute(null); v.Music.Advance(TimeSpan.FromSeconds(11)); };
+        var prayer = (IslandViewModel v) => { v.Prayer.StartPreviewCommand.Execute(null); v.Prayer.Update(Now); };
+        var tab = (string name) => (IslandViewModel _) => { };
 
-        (string Label, IslandState State, bool Preview)[] tiles =
+        Sheet(directory, "compact", 2, 130,
         [
-            ("Compact", IslandState.Compact, false), ("Notifikasi", IslandState.Notification, false),
-            ("Expanded", IslandState.Home, false), ("Music (contoh)", IslandState.Music, true),
-            ("Lyrics (contoh)", IslandState.Lyrics, true), ("Prayer (contoh)", IslandState.Prayer, true),
-            ("Pengaturan", IslandState.Settings, false), ("Music (kosong)", IslandState.Music, false),
-        ];
+            new("Compact: idle", IslandState.Compact),
+            new("Compact: musik aktif", IslandState.Compact, preview),
+            new("Compact: pengingat salat (contoh)", IslandState.Compact, prayer),
+            new("Notifikasi", IslandState.Notification, v => v.ApplyPower(92, true)),
+            new("Compact di wallpaper hangat", IslandState.Compact, null, 1),
+            new("Compact di wallpaper hijau", IslandState.Compact, preview, 2),
+        ]);
+        Sheet(directory, "expanded", 2, 380,
+        [
+            new("Expanded: Beranda", IslandState.Home),
+            new("Expanded: Sistem", IslandState.System),
+            new("Expanded: Salat (contoh)", IslandState.Prayer, prayer),
+            new("Expanded: Beranda dengan musik", IslandState.Home, preview, 1),
+        ]);
+        Sheet(directory, "music", 2, 380,
+        [
+            new("Musik (contoh)", IslandState.Music, preview),
+            new("Lirik (contoh)", IslandState.Lyrics, preview),
+            new("Musik, lagu 2 (warna hijau)", IslandState.Music, v => { preview(v); v.Music.NextCommand.Execute(null); }, 2),
+            new("Musik, lagu 3 (warna hangat)", IslandState.Music, v => { preview(v); v.Music.NextCommand.Execute(null); v.Music.NextCommand.Execute(null); }, 1),
+            new("Musik (kosong)", IslandState.Music),
+            new("Lirik (kosong)", IslandState.Lyrics),
+        ]);
+        Sheet(directory, "settings", 2, 500,
+        [
+            new("Tampilan: ikuti wallpaper", IslandState.Settings, null, 1),
+            new("Tampilan: preset", IslandState.Settings, v => v.Settings.ThemeMode = ThemeMode.Preset),
+            new("Tampilan: manual", IslandState.Settings, v => { v.Settings.ThemeMode = ThemeMode.Manual; v.Settings.AccentColor = "#E86CFF"; v.Settings.TintColor = "#3A1553"; }),
+            new("Kaca", IslandState.Settings, v => SelectTab(v, "TabGlass")),
+            new("Gerak", IslandState.Settings, v => SelectTab(v, "TabMotion")),
+            new("Tata letak", IslandState.Settings, v => SelectTab(v, "TabLayout")),
+        ]);
 
-        for (var i = 0; i < tiles.Length; i++)
+        var themes = new List<Tile>();
+        foreach (var p in ThemeBuilder.Presets)
         {
-            var (label, state, preview) = tiles[i];
-            var x = (i % 2) * (int)IslandGeometry.HostWidth;
-            var y = (i / 2) * TileHeight;
-            var view = CreateView(state, preview);
-            view.SetBackdrop(Blurred(wallpaper, x, y));
+            var name = p.Name;
+            themes.Add(new($"Preset {name}", IslandState.Home, v => { v.Settings.ThemeMode = ThemeMode.Preset; v.Settings.Preset = name; }, 0, 330));
+        }
+
+        themes.Add(new("Adaptif: wallpaper biru", IslandState.Home, null, 0, 330));
+        Sheet(directory, "themes", 2, 330, themes);
+    }
+
+    private static readonly DateTime Now = new(2026, 12, 14, 17, 27, 45);
+
+    private static void SelectTab(IslandViewModel _, string name) => PendingTab = name;
+
+    [ThreadStatic] private static string? PendingTab;
+
+    private static void Sheet(string directory, string name, int columns, int rowHeight, IReadOnlyList<Tile> tiles)
+    {
+        var rows = (tiles.Count + columns - 1) / columns;
+        var width = TileWidth * columns;
+        var height = rowHeight * rows;
+        var wallpapers = Enumerable.Range(0, 3).Select(i => DrawWallpaper(i, width, height)).ToArray();
+        var canvas = new Canvas { Width = width, Height = height };
+        var wallpaperIndex = tiles.Count > 0 ? tiles[0].Wallpaper : 0;
+        canvas.Children.Add(new Image { Source = wallpapers[0], Width = width, Height = height });
+
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            var tile = tiles[i];
+            var x = (i % columns) * TileWidth;
+            var y = (i / columns) * rowHeight;
+            var paper = wallpapers[tile.Wallpaper];
+            // Each tile sits on its own wallpaper so the adaptive colour differs.
+            var backdrop = new Image { Source = new CroppedBitmap(paper, new Int32Rect(x, y, TileWidth, rowHeight)), Width = TileWidth, Height = rowHeight };
+            Canvas.SetLeft(backdrop, x);
+            Canvas.SetTop(backdrop, y);
+            canvas.Children.Add(backdrop);
+
+            PendingTab = null;
+            var view = CreateView(tile, paper, x, y, rowHeight);
             Canvas.SetLeft(view, x);
             Canvas.SetTop(view, y);
             canvas.Children.Add(view);
 
             var title = new TextBlock
             {
-                Text = label,
-                Foreground = Brushes.White,
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold,
-                Width = IslandGeometry.HostWidth,
-                TextAlignment = TextAlignment.Center,
+                Text = tile.Label, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold,
+                Width = TileWidth, TextAlignment = TextAlignment.Center,
             };
             Canvas.SetLeft(title, x);
-            Canvas.SetTop(title, y + IslandGeometry.TopMargin + IslandGeometry.For(state).Height + 14);
+            Canvas.SetTop(title, y + rowHeight - 22);
             canvas.Children.Add(title);
         }
 
-        canvas.Measure(new Size(Width, Height));
-        canvas.Arrange(new Rect(0, 0, Width, Height));
+        _ = wallpaperIndex;
+        canvas.Measure(new Size(width, height));
+        canvas.Arrange(new Rect(0, 0, width, height));
         canvas.UpdateLayout();
-        // Let data bindings and triggers settle before drawing.
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         canvas.UpdateLayout();
 
-        var bitmap = new RenderTargetBitmap(Width * 3 / 2, Height * 3 / 2, 144, 144, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(width * 3 / 2, height * 3 / 2, 144, 144, PixelFormats.Pbgra32);
         bitmap.Render(canvas);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        Directory.CreateDirectory(directory);
-        using var file = File.Create(Path.Combine(directory, "design-sheet.png"));
+        using var file = File.Create(Path.Combine(directory, $"design-{name}.png"));
         encoder.Save(file);
     }
 
-    private static IslandView CreateView(IslandState state, bool preview)
+    private static IslandView CreateView(Tile tile, BitmapSource paper, int x, int y, int rowHeight)
     {
         var viewModel = new IslandViewModel();
-        var now = new DateTime(2026, 12, 14, 17, 27, 45);
-        viewModel.UpdateClock(now);
+        viewModel.UpdateClock(Now);
         viewModel.Status.UpdatePower(92, false);
         foreach (var sample in new double[] { 8, 12, 9, 22, 15, 11, 30, 18, 14, 10, 24, 13, 9, 16, 12, 7, 11, 9 })
         {
             viewModel.Status.AddCpuSample(sample);
         }
 
-        if (preview)
-        {
-            viewModel.Music.StartPreviewCommand.Execute(null);
-            viewModel.Music.Advance(TimeSpan.FromSeconds(11));
-            viewModel.Prayer.StartPreviewCommand.Execute(null);
-            viewModel.Prayer.Update(now);
-        }
-
-        switch (state)
+        tile.Setup?.Invoke(viewModel);
+        switch (tile.State)
         {
             case IslandState.Home: viewModel.OpenCommand.Execute(null); break;
             case IslandState.Music: viewModel.ShowMusicCommand.Execute(null); break;
             case IslandState.Lyrics: viewModel.ShowLyricsCommand.Execute(null); break;
             case IslandState.Prayer: viewModel.ShowPrayerCommand.Execute(null); break;
+            case IslandState.System: viewModel.ShowSystemCommand.Execute(null); break;
             case IslandState.Settings: viewModel.ShowSettingsCommand.Execute(null); break;
-            case IslandState.Notification: viewModel.ApplyPower(92, true); break;
         }
 
-        var view = new IslandView { DataContext = viewModel };
-        view.Show(state, animate: false);
+        var (pixels, w, h) = Wallpaper.Pixels(paper);
+        var theme = viewModel.Settings.ResolveTheme(PaletteExtractor.Dominant(pixels));
+        var view = new IslandView();
+        view.Attach(viewModel, () => MotionProfile.Still);
+        view.ApplyTheme(theme);
+        view.Island.Opacity = 1;
+
+        var crop = new int[TileWidth * (int)IslandGeometry.HostHeight];
+        var copyHeight = Math.Min((int)IslandGeometry.HostHeight, h - y);
+        paper.CopyPixels(new Int32Rect(x, y, TileWidth, Math.Min(copyHeight, rowHeight)), crop, TileWidth * 4, 0);
+        var small = BackdropBlur.Process(crop, TileWidth, (int)IslandGeometry.HostHeight, viewModel.Settings.Blur);
+        var (ow, oh) = BackdropBlur.OutputSize(TileWidth, (int)IslandGeometry.HostHeight);
+        view.SetBackdrop(BitmapSource.Create(ow, oh, 96, 96, PixelFormats.Bgra32, null, small, ow * 4));
+
+        view.Show(tile.State, animate: false);
+        if (PendingTab is { } tab && view.SettingsPage.FindName(tab) is RadioButton radio)
+        {
+            radio.IsChecked = true;
+        }
+
         return view;
     }
 
-    private static BitmapSource Blurred(BitmapSource wallpaper, int x, int y)
+    private static BitmapSource DrawWallpaper(int variant, int width, int height)
     {
-        var width = (int)IslandGeometry.HostWidth;
-        var height = Math.Min((int)IslandGeometry.HostHeight, Height - y);
-        var pixels = new int[width * (int)IslandGeometry.HostHeight];
-        wallpaper.CopyPixels(new Int32Rect(x, y, width, height), pixels, width * 4, 0);
-        var small = BackdropBlur.Process(pixels, width, (int)IslandGeometry.HostHeight);
-        var (w, h) = BackdropBlur.OutputSize(width, (int)IslandGeometry.HostHeight);
-        return BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, small, w * 4);
-    }
-
-    private static BitmapSource DrawWallpaper()
-    {
+        var (a, b, c, d, e) = variant switch
+        {
+            1 => ("#F2A65A", "#4A1B3A", "#FF7A59", "#8E2C57", "#FFD9A0"),
+            2 => ("#7BD3A0", "#0C3B33", "#2FAE7E", "#145C4C", "#D6FFE9"),
+            _ => ("#8FB4F4", "#141B55", "#4F7BFF", "#213AB8", "#E3ECFF"),
+        };
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            var sky = new LinearGradientBrush(
-                Color.FromRgb(0x8F, 0xB4, 0xF4), Color.FromRgb(0x14, 0x1B, 0x55), new Point(0, 0), new Point(1, 1));
-            context.DrawRectangle(sky, null, new Rect(0, 0, Width, Height));
-            Wave(context, "M0,420 C300,150 520,640 820,330 S1250,120 1440,260 V560 C1100,420 900,820 560,640 S150,600 0,760 Z", "#804F7BFF");
-            Wave(context, "M0,820 C280,620 560,980 900,720 S1300,620 1440,700 V1180 H0 Z", "#90213AB8");
-            Wave(context, "M760,0 C940,260 1180,120 1440,420 V0 Z", "#70E3ECFF");
-            Wave(context, "M0,120 C220,40 360,300 620,180 S900,0 1040,0 H0 Z", "#50FFFFFF");
+            var sky = new LinearGradientBrush(Hex(a), Hex(b), new Point(0, 0), new Point(1, 1));
+            context.DrawRectangle(sky, null, new Rect(0, 0, width, height));
+            var s = height / 1180.0;
+            Wave(context, $"M0,{420 * s} C{300},{150 * s} {520},{640 * s} {820},{330 * s} S{1250},{120 * s} {width},{260 * s} V{560 * s} C{1100},{420 * s} {900},{820 * s} {560},{640 * s} S{150},{600 * s} 0,{760 * s} Z", c, 0.5);
+            Wave(context, $"M0,{height * 0.7} C{280},{height * 0.52} {560},{height * 0.85} {900},{height * 0.62} S{1300},{height * 0.55} {width},{height * 0.6} V{height} H0 Z", d, 0.55);
+            Wave(context, $"M{width * 0.5},0 C{width * 0.64},{height * 0.2} {width * 0.8},{height * 0.1} {width},{height * 0.35} V0 Z", e, 0.4);
         }
 
-        var bitmap = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
+        bitmap.Freeze();
         return bitmap;
     }
 
-    private static void Wave(DrawingContext context, string path, string colour) => context.DrawGeometry(
-        new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour)), null, Geometry.Parse(path));
+    private static Color Hex(string value) => (Color)ColorConverter.ConvertFromString(value);
+
+    private static void Wave(DrawingContext context, string path, string colour, double opacity) => context.DrawGeometry(
+        new SolidColorBrush(Hex(colour)) { Opacity = opacity }, null, Geometry.Parse(path.Replace(',', ' ').Replace("  ", " ")));
 }

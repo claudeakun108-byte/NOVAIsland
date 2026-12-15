@@ -26,6 +26,7 @@ public sealed class LiveBackdrop : IDisposable
     private WriteableBitmap? _bitmap;
     private int[] _pixels = [];
     private int _hash;
+    private double _strength = 0.6;
     private bool _enabled;
     private bool _paused;
 
@@ -35,6 +36,20 @@ public sealed class LiveBackdrop : IDisposable
         _show = show;
         _log = log;
         _timer.Tick += (_, _) => Capture();
+    }
+
+    /// <summary>Blur intensity, 0-1.</summary>
+    public double Strength
+    {
+        get => _strength;
+        set
+        {
+            if (Math.Abs(value - _strength) > 0.001)
+            {
+                _strength = value;
+                _hash = 0; // draw again even though the screen is unchanged
+            }
+        }
     }
 
     public void SetEnabled(bool enabled)
@@ -112,7 +127,7 @@ public sealed class LiveBackdrop : IDisposable
         }
 
         _hash = value;
-        var small = BackdropBlur.Process(_pixels.AsSpan(0, width * height), width, height);
+        var small = BackdropBlur.Process(_pixels.AsSpan(0, width * height), width, height, _strength);
         var (w, h) = BackdropBlur.OutputSize(width, height);
         var created = _bitmap is null || _bitmap.PixelWidth != w || _bitmap.PixelHeight != h;
         if (created)

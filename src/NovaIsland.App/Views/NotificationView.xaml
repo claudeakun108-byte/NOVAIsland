@@ -2,11 +2,14 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:NovaIsland.App.Controls"
-             Width="392" Height="70" Focusable="False"
-             KeyboardNavigation.TabNavigation="Cycle">
+             xmlns:island="clr-namespace:NovaIsland.Core.Island;assembly=NovaIsland.Core"
+             Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </UserControl.Resources>
     <Grid>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-            <Border Width="42" Height="42" CornerRadius="21" Background="#263C8DFF" BorderBrush="#4D7DB8FF" BorderThickness="1">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+            <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Theme.AccentSoft}">
                 <Path Stroke="{StaticResource Glass.Text}" StrokeThickness="1.7" StrokeStartLineCap="Round"
                       StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="24" Height="24">
                     <Path.Style>
@@ -21,14 +24,12 @@
                     </Path.Style>
                 </Path>
             </Border>
-            <StackPanel Margin="14,0,0,0" Width="272" VerticalAlignment="Center">
+            <StackPanel Margin="13,0,0,0" Width="246" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Notice.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding Notice.Message}" Style="{StaticResource Text.Muted}" />
             </StackPanel>
         </StackPanel>
-        <Button x:Name="DismissButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Right" Margin="0,0,14,0"
-                AutomationProperties.Name="Abaikan notifikasi">
-            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.750" ScaleY="0.750" /></Path.LayoutTransform></Path>
-        </Button>
+        <Button x:Name="DismissButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Right" Margin="0,0,13,0"
+                AutomationProperties.Name="Abaikan notifikasi"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.667" ScaleY="0.667" /></Path.LayoutTransform></Path></Button>
     </Grid>
 </UserControl>

@@ -2,90 +2,76 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:NovaIsland.App.Controls"
-             Width="612" Height="224" Focusable="False"
-             KeyboardNavigation.TabNavigation="Cycle">
+             xmlns:island="clr-namespace:NovaIsland.Core.Island;assembly=NovaIsland.Core"
+             Focusable="False" KeyboardNavigation.TabNavigation="Continue">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Show" />
     </UserControl.Resources>
-    <Grid>
-        <ContentControl Focusable="False" Margin="10,0,0,1" IsHitTestVisible="False" VerticalAlignment="Bottom"><Viewbox Width="132" Height="150" VerticalAlignment="Bottom" HorizontalAlignment="Left" Opacity="0.55"
-         Stretch="Uniform">
-    <Path Width="100" Height="120"
-          Data="M6,120 V34 L9,22 L12,34 V120 Z M5,52 H13 V56 H5 Z M22,120 V88 C22,72 30,66 40,60 C50,54 54,48 56,36 C58,48 62,54 72,60 C82,66 90,72 90,88 V120 H66 V106 C66,92 46,92 46,106 V120 Z M55,26 H57 V38 H55 Z M56,14 A6,6 0 1 0 62,23 A5,5 0 1 1 56,14 Z">
-        <Path.Fill>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#E6D4E2FF" Offset="0" />
-                <GradientStop Color="#665F7FD6" Offset="1" />
-            </LinearGradientBrush>
-        </Path.Fill>
-    </Path>
-</Viewbox></ContentControl>
+    <Grid Margin="22,0">
+        <Viewbox Height="150" Width="132" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="-12,0,0,-6"
+                 Opacity="0.2" IsHitTestVisible="False">
+            <Path Width="100" Height="120" Fill="{DynamicResource Theme.Accent}"
+                  Data="M6,120 V34 L9,22 L12,34 V120 Z M5,52 H13 V56 H5 Z M22,120 V88 C22,72 30,66 40,60 C50,54 54,48 56,36 C58,48 62,54 72,60 C82,66 90,72 90,88 V120 H66 V106 C66,92 46,92 46,106 V120 Z M55,26 H57 V38 H55 Z" />
+        </Viewbox>
 
-        <Grid Margin="150,0,40,0">
-            <Grid.Style>
-            <Style TargetType="Grid">
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding Prayer.IsPreview}" Value="True">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-            </Grid.Style>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Lokasi belum diatur" Style="{StaticResource Text.Title}" />
-                <TextBlock Text="Jadwal salat yang akurat hadir di tahap 1C. Belum ada waktu yang dihitung." Style="{StaticResource Text.Muted}"
-                           TextWrapping="Wrap" Margin="0,4,0,14" />
-                <Button x:Name="PreviewPrayerButton" Style="{StaticResource Button.Pill}" HorizontalAlignment="Left"
-                        Command="{Binding Prayer.StartPreviewCommand}" Content="Coba tampilan dengan jadwal contoh" />
-            </StackPanel>
-        </Grid>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="330">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Prayer.IsPreview}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="Lokasi belum diatur" Style="{StaticResource Text.Title}" FontSize="24" HorizontalAlignment="Center" />
+            <TextBlock Text="Jadwal salat yang akurat hadir di tahap 1C. Belum ada waktu yang dihitung."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,18" />
+            <Button x:Name="PreviewPrayerButton" Style="{StaticResource Button.Pill}" HorizontalAlignment="Center"
+                    Command="{Binding Prayer.StartPreviewCommand}" Content="Coba dengan jadwal contoh" />
+        </StackPanel>
 
         <Grid Visibility="{Binding Prayer.IsPreview, Converter={StaticResource Show}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="148" />
-                <ColumnDefinition Width="220" />
-                <ColumnDefinition Width="1" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="262" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <Border HorizontalAlignment="Left" CornerRadius="9" Background="#33FFC857" BorderBrush="#66FFC857"
-        BorderThickness="1" Padding="8,1">
+            <StackPanel VerticalAlignment="Center" Margin="8,0,0,0">
+                <Border HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="9" Background="#2EFFC857"
+        BorderBrush="#55FFC857" BorderThickness="1" Padding="8,1" >
     <TextBlock Text="CONTOH · BUKAN JADWAL ASLI" Foreground="#FFE2A6" FontSize="10" FontWeight="SemiBold" />
 </Border>
-                <TextBlock Text="Salat berikutnya" Style="{StaticResource Text.Muted}" Margin="0,10,0,0" />
-                <TextBlock Text="{Binding Prayer.NextName}" Style="{StaticResource Text.Title}" FontSize="28" />
-                <TextBlock x:Name="Countdown" Text="{Binding Prayer.Countdown}" Style="{StaticResource Text.Title}" FontSize="32"
-                           Foreground="{StaticResource Glass.Accent}" />
+                <TextBlock Text="Salat berikutnya" Style="{StaticResource Text.Muted}" Margin="0,16,0,0" />
+                <TextBlock Text="{Binding Prayer.NextName}" Style="{StaticResource Text.Title}" FontSize="34" />
+                <TextBlock x:Name="Countdown" Text="{Binding Prayer.Countdown}" Style="{StaticResource Text.Title}" FontSize="46"
+                           FontWeight="Light" Foreground="{DynamicResource Theme.Accent}" Margin="0,-4,0,0" />
             </StackPanel>
-            <Rectangle Grid.Column="2" Fill="{StaticResource Glass.Line}" Margin="0,30" />
-            <StackPanel Grid.Column="3" Margin="22,40,26,0">
-                <ItemsControl ItemsSource="{Binding Prayer.Rows}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <DockPanel Height="25">
-                                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#40FFFFFF" Margin="0,0,12,0" />
-                                <TextBlock x:Name="At" DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="Label" Text="{Binding Name}" Style="{StaticResource Text.Muted}" FontSize="13" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsNext}" Value="True">
-                                    <Setter TargetName="Dot" Property="Fill" Value="#5CB6FF" />
-                                    <Setter TargetName="Label" Property="Foreground" Value="#8FD0FF" />
-                                    <Setter TargetName="At" Property="Foreground" Value="#8FD0FF" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Style="{StaticResource Button.Pill}" HorizontalAlignment="Right" Margin="0,10,0,0" Height="28"
-                        Command="{Binding Prayer.StopPreviewCommand}" Content="Akhiri contoh" />
-            </StackPanel>
+            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,48,0,8" Padding="8,8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Bottom" x:Name="StopPrayerButton" Style="{StaticResource Button.Ghost}" Width="Auto" Height="24"
+                            Padding="8,0" HorizontalAlignment="Right" Command="{Binding Prayer.StopPreviewCommand}" Content="Akhiri contoh" />
+                    <ItemsControl ItemsSource="{Binding Prayer.Rows}" Focusable="False" VerticalAlignment="Center">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Height="29">
+                                    <Border x:Name="Row" CornerRadius="11" Background="{DynamicResource Theme.AccentSoft}" Opacity="0" />
+                                    <DockPanel Margin="12,0">
+                                        <TextBlock x:Name="At" DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="Label" Text="{Binding Name}" Style="{StaticResource Text.Muted}" FontSize="13" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsNext}" Value="True">
+                                        <Setter TargetName="Row" Property="Opacity" Value="1" />
+                                        <Setter TargetName="Label" Property="Foreground" Value="#FFFFFFFF" />
+                                        <Setter TargetName="At" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
         </Grid>
-
-        <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
-        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" ToolTip="Kembali"
-        AutomationProperties.Name="Kembali">
-    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
-</Button>
     </Grid>
 </UserControl>

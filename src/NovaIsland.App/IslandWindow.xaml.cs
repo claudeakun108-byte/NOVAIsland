@@ -4,21 +4,26 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using NovaIsland.App.Animations;
 using NovaIsland.App.Controls;
 using NovaIsland.App.Native;
 using NovaIsland.App.Services;
+using NovaIsland.App.Theming;
 using NovaIsland.Core.Island;
 using NovaIsland.Core.Logging;
 using NovaIsland.Core.Music;
 using NovaIsland.Core.Prayer;
+using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
+using NovaIsland.Core.Theming;
 
 namespace NovaIsland.App;
 
 /// <summary>
-/// Win32 behaviour around the island: placement, focus, hotkey, timers and system events. The window has a
-/// fixed size and fully transparent pixels let clicks through to whatever is underneath.
+/// Win32 behaviour around the island: placement, focus, hotkey, timers, wallpaper and system events. The window
+/// has a fixed size and fully transparent pixels let clicks through to whatever is underneath.
 /// </summary>
 public partial class IslandWindow : Window
 {
@@ -30,13 +35,18 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _clock = new();
     private readonly DispatcherTimer _ticker = new();
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly OutsideClickWatcher _outsideClick;
     private readonly CpuMeter _cpu = new();
     private FullScreenWatcher? _fullScreen;
     private LiveBackdrop? _backdrop;
     private HwndSource? _source;
-    private string? _monitorDevice;
+    private WallpaperImage? _wallpaper;
+    private string? _loggedTheme;
+    private DateTime _cpuSampled;
     private IntPtr _previousForeground;
+    private bool _readingWallpaper;
+    private bool _applyPending;
     private bool _keyboardMode;
     private bool _wasExpanded;
 
@@ -46,41 +56,46 @@ public partial class IslandWindow : Window
         _store = store;
         _log = log;
         InitializeComponent();
-        DataContext = viewModel;
         Width = IslandGeometry.HostWidth;
         Height = IslandGeometry.HostHeight;
-        View.Lyrics.Attach(viewModel, () => AnimationsEnabled);
+        View.SetPosition(viewModel.Settings.Position);
+        View.Attach(viewModel, () => Motion);
 
         _outsideClick = new OutsideClickWatcher(OnGlobalMouseDown);
         _clock.Tick += (_, _) => RefreshClock();
         _ticker.Tick += (_, _) => OnTick();
         _noticeTimer.Tick += (_, _) => _viewModel.DismissNotice();
+        _saveTimer.Tick += (_, _) => SaveSettings();
 
         _viewModel.PropertyChanged += OnViewModelChanged;
         _viewModel.Music.PropertyChanged += OnModuleChanged;
         _viewModel.Prayer.PropertyChanged += OnModuleChanged;
         _viewModel.Settings.PropertyChanged += OnSettingChanged;
 
-        View.Island.MouseEnter += (_, _) =>
-        {
-            View.SetHover(true);
-            _noticeTimer.Stop();
-        };
+        View.Island.MouseEnter += (_, _) => _noticeTimer.Stop();
         View.Island.MouseLeave += (_, _) =>
         {
-            View.SetHover(false);
             if (_viewModel.State == IslandState.Notification)
             {
                 _noticeTimer.Start();
             }
         };
-        View.Home.DisplayButton.Click += (_, _) => MoveToNextMonitor();
+        View.SystemPage.DisplayButton.Click += (_, _) => MoveToNextMonitor();
+        View.SettingsPage.DisplayButton.Click += (_, _) => MoveToNextMonitor();
+        View.SettingsPage.ResetButton.Click += (_, _) =>
+        {
+            _viewModel.Settings.Reset();
+            _log.Info("Settings reset to defaults");
+        };
         View.SettingsPage.QuitButton.Click += (_, _) => Close();
         View.Notice.DismissButton.Click += (_, _) => _viewModel.DismissNotice();
     }
 
-    private bool AnimationsEnabled =>
-        _viewModel.Settings.Animations && SystemParameters.ClientAreaAnimation && (RenderCapability.Tier >> 16) > 0;
+    private bool ReducedMotion => _viewModel.Settings.ReducedMotion || !SystemParameters.ClientAreaAnimation
+        || (RenderCapability.Tier >> 16) == 0;
+
+    private MotionProfile Motion =>
+        new(ReducedMotion, _viewModel.Settings.AnimationSpeed, _viewModel.Settings.Motion);
 
     /// <summary>Called when the user launches the app a second time.</summary>
     public void Reveal()
@@ -111,8 +126,9 @@ public partial class IslandWindow : Window
         RefreshClock();
         _viewModel.Status.UpdateNetwork(SystemStatus.NetworkAvailable());
         RefreshPower();
+        ApplyAppearance();
         Reposition();
-        ApplyVisualPreferences();
+        RefreshWallpaper();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -137,7 +153,7 @@ public partial class IslandWindow : Window
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        // Windows applies its own suggested bounds first; re-centre afterwards.
+        // Windows applies its own suggested bounds first; place the window again afterwards.
         Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Background);
     }
 
@@ -146,6 +162,11 @@ public partial class IslandWindow : Window
         _clock.Stop();
         _ticker.Stop();
         _noticeTimer.Stop();
+        if (_saveTimer.IsEnabled)
+        {
+            SaveSettings();
+        }
+
         _outsideClick.Dispose();
         _fullScreen?.Dispose();
         _backdrop?.Dispose();
@@ -187,6 +208,7 @@ public partial class IslandWindow : Window
                 break;
             case NativeMethods.WmDisplayChange:
             case NativeMethods.WmSettingChange:
+                // Includes a new wallpaper and the transparency or animation switches.
                 Dispatcher.BeginInvoke(OnEnvironmentChanged, DispatcherPriority.Background);
                 break;
             case NativeMethods.WmTimeChange:
@@ -237,13 +259,24 @@ public partial class IslandWindow : Window
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(IslandViewModel.Activity))
+        {
+            if (_viewModel.State == IslandState.Compact)
+            {
+                View.Show(IslandState.Compact, animate: true);
+            }
+
+            UpdateTicker();
+            return;
+        }
+
         if (e.PropertyName != nameof(IslandViewModel.State))
         {
             return;
         }
 
         var state = _viewModel.State;
-        View.Show(state, AnimationsEnabled);
+        View.Show(state, animate: true);
         _log.Info($"State: {state}");
 
         if (_viewModel.IsExpanded != _wasExpanded)
@@ -256,11 +289,13 @@ public partial class IslandWindow : Window
                 {
                     _log.Error("Mouse hook unavailable; outside clicks will not close the panel");
                 }
+
+                RefreshPower();
+                RefreshWallpaper();
             }
             else
             {
                 _outsideClick.Stop();
-                _viewModel.Music.IsPlaying = false;
                 EndKeyboardMode();
             }
         }
@@ -271,11 +306,15 @@ public partial class IslandWindow : Window
             _noticeTimer.Start();
         }
 
-        if (state == IslandState.Home)
+        if (state == IslandState.System)
         {
             _cpu.Reset();
-            RefreshPower();
-            UpdateDisplayButton(Monitors.All().Count);
+            _cpuSampled = default;
+        }
+
+        if (state is IslandState.System or IslandState.Settings)
+        {
+            UpdateDisplayButtons(Monitors.All().Count);
         }
 
         _backdrop?.SetExpanded(state != IslandState.Compact);
@@ -297,70 +336,192 @@ public partial class IslandWindow : Window
         }
     }
 
-    /// <summary>One timer, running only while the visible page has something that changes.</summary>
+    /// <summary>One timer, running only while something visible actually changes.</summary>
     private void UpdateTicker()
     {
         var state = _viewModel.State;
-        TimeSpan? interval = state switch
+        TimeSpan? interval = null;
+        if (Visibility == Visibility.Visible)
         {
-            IslandState.Home => TimeSpan.FromSeconds(1),
-            IslandState.Music or IslandState.Lyrics when _viewModel.Music.IsPlaying => TimeSpan.FromMilliseconds(200),
-            IslandState.Prayer when _viewModel.Prayer.IsPreview => TimeSpan.FromSeconds(1),
-            _ => null,
-        };
+            if (_viewModel.Music.IsPlaying)
+            {
+                interval = TimeSpan.FromMilliseconds(200);
+            }
+            else if (state == IslandState.System
+                || (_viewModel.Prayer.IsPreview && state is IslandState.Prayer or IslandState.Home or IslandState.Compact))
+            {
+                interval = TimeSpan.FromSeconds(1);
+            }
+        }
 
         _ticker.Stop();
         if (interval is { } value)
         {
             _ticker.Interval = value;
-            OnTick(first: true);
+            SampleStatus();
             _ticker.Start();
         }
     }
 
-    private void OnTick() => OnTick(first: false);
-
-    private void OnTick(bool first)
+    private void OnTick()
     {
-        switch (_viewModel.State)
+        _viewModel.Music.Advance(_ticker.Interval);
+        if (_viewModel.State == IslandState.Compact && _viewModel.Music.IsPlaying && !ReducedMotion)
         {
-            case IslandState.Home:
-                if (_cpu.Sample() is { } percent)
-                {
-                    _viewModel.Status.AddCpuSample(percent);
-                }
+            View.Compact.StepEqualizer();
+        }
 
-                break;
-            case IslandState.Music or IslandState.Lyrics when !first:
-                _viewModel.Music.Advance(_ticker.Interval);
-                break;
-            case IslandState.Prayer:
-                _viewModel.Prayer.Update(DateTime.Now);
-                break;
+        SampleStatus();
+    }
+
+    private void SampleStatus()
+    {
+        var now = DateTime.Now;
+        if (_viewModel.State == IslandState.System && now - _cpuSampled >= TimeSpan.FromMilliseconds(900))
+        {
+            _cpuSampled = now;
+            if (_cpu.Sample() is { } percent)
+            {
+                _viewModel.Status.AddCpuSample(percent);
+            }
+        }
+
+        if (_viewModel.Prayer.IsPreview)
+        {
+            _viewModel.Prayer.Update(now);
         }
     }
 
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+
+        // Several settings can change at once (reset); apply them together before the next frame.
+        if (!_applyPending)
+        {
+            _applyPending = true;
+            Dispatcher.BeginInvoke(ApplySettings, DispatcherPriority.DataBind);
+        }
+    }
+
+    private void ApplySettings()
+    {
+        _applyPending = false;
+        View.SetPosition(_viewModel.Settings.Position);
+        View.Show(_viewModel.State, animate: false);
+        ApplyAppearance();
+        Reposition();
+    }
+
+    private void SaveSettings()
+    {
+        _saveTimer.Stop();
         if (!_store.Save(_viewModel.Settings))
         {
             _log.Error("Settings could not be saved");
         }
-
-        ApplyVisualPreferences();
     }
 
-    private void ApplyVisualPreferences()
+    private bool Opaque => SystemParameters.HighContrast || !SystemStatus.TransparencyEnabled();
+
+    /// <summary>Theme colours, material and the kind of backdrop.</summary>
+    private void ApplyAppearance()
     {
-        var opaque = SystemParameters.HighContrast || !SystemStatus.TransparencyEnabled();
-        View.Island.IsOpaque = opaque;
-        _backdrop?.SetEnabled(_viewModel.Settings.LiveBlur && !opaque);
+        var settings = _viewModel.Settings;
+        var theme = settings.ResolveTheme(_wallpaper?.Dominant);
+        View.ApplyTheme(theme);
+        var description = $"{theme.Accent.Hex} ({settings.ThemeMode}"
+            + (settings.ThemeMode == ThemeMode.Preset ? $" {settings.Preset})" : ")");
+        if (description != _loggedTheme)
+        {
+            _loggedTheme = description;
+            _log.Info($"Theme accent {description}");
+        }
+
+        View.Island.IsOpaque = Opaque;
+        if (_backdrop is not null)
+        {
+            _backdrop.Strength = settings.Blur;
+            _backdrop.SetEnabled(settings.Backdrop == BackdropMode.Live && !Opaque);
+        }
+
+        UpdateWallpaperBackdrop();
+    }
+
+    /// <summary>Reads the wallpaper away from the UI thread, and only does work when it has changed.</summary>
+    private async void RefreshWallpaper()
+    {
+        if (_readingWallpaper)
+        {
+            return;
+        }
+
+        _readingWallpaper = true;
+        try
+        {
+            var known = _wallpaper?.Key;
+            var image = await Task.Run(() => Wallpaper.LoadIfChanged(known));
+            if (image is not null)
+            {
+                _wallpaper = image;
+                _log.Info(image.Dominant is { } colour
+                    ? $"Wallpaper analysed, main colour {colour.Hex}"
+                    : "Wallpaper analysed, no dominant colour");
+                ApplyAppearance();
+            }
+        }
+        catch (Exception e)
+        {
+            _log.Error("Wallpaper could not be analysed", e);
+        }
+        finally
+        {
+            _readingWallpaper = false;
+        }
+    }
+
+    /// <summary>The piece of wallpaper behind the window, blurred once per change. No screen capture.</summary>
+    private void UpdateWallpaperBackdrop()
+    {
+        var settings = _viewModel.Settings;
+        if (settings.Backdrop == BackdropMode.Live && !Opaque)
+        {
+            return; // the live backdrop supplies the picture
+        }
+
+        if (settings.Backdrop != BackdropMode.Wallpaper || Opaque || _wallpaper is null || _source is null
+            || !NativeMethods.GetWindowRect(_source.Handle, out var rect))
+        {
+            View.SetBackdrop(null);
+            return;
+        }
+
+        var monitor = CurrentMonitor(Monitors.All());
+        if (monitor is null)
+        {
+            return;
+        }
+
+        var width = rect.Right - rect.Left;
+        var height = rect.Bottom - rect.Top;
+        var (outputWidth, outputHeight) = BackdropBlur.OutputSize(width, height);
+        var pixels = BackdropBlur.FromWallpaper(
+            _wallpaper.Pixels, _wallpaper.Width, _wallpaper.Height,
+            monitor.Bounds.Width, monitor.Bounds.Height,
+            rect.Left - monitor.Bounds.Left, rect.Top - monitor.Bounds.Top, width, height,
+            outputWidth, outputHeight, settings.Blur);
+        var bitmap = BitmapSource.Create(
+            outputWidth, outputHeight, 96, 96, PixelFormats.Bgra32, null, pixels, outputWidth * 4);
+        bitmap.Freeze();
+        View.SetBackdrop(bitmap);
     }
 
     private void OnEnvironmentChanged()
     {
-        ApplyVisualPreferences();
+        ApplyAppearance();
         Reposition();
+        RefreshWallpaper();
     }
 
     private void OnPowerOrTimeChanged()
@@ -388,6 +549,9 @@ public partial class IslandWindow : Window
         _viewModel.ApplyPower(percent, pluggedIn);
     }
 
+    private MonitorDetails? CurrentMonitor(IReadOnlyList<MonitorDetails> monitors) =>
+        monitors.FirstOrDefault(m => m.Device == _viewModel.Settings.Monitor) ?? monitors.FirstOrDefault();
+
     private void Reposition()
     {
         if (_source is null)
@@ -396,24 +560,26 @@ public partial class IslandWindow : Window
         }
 
         var monitors = Monitors.All();
-        UpdateDisplayButton(monitors.Count);
-        if (monitors.Count == 0)
+        UpdateDisplayButtons(monitors.Count);
+        if (CurrentMonitor(monitors) is not { } monitor)
         {
             return;
         }
 
-        var monitor = monitors.FirstOrDefault(m => m.Device == _monitorDevice) ?? monitors[0];
-        var bounds = Placement.TopCenter(
-            monitor.WorkArea, IslandGeometry.HostWidth, IslandGeometry.HostHeight, monitor.Dpi);
+        var bounds = Placement.Top(monitor.WorkArea, IslandGeometry.HostWidth, IslandGeometry.HostHeight,
+            monitor.Dpi, _viewModel.Settings.Position);
         NativeMethods.SetWindowPos(_source.Handle, NativeMethods.HwndTopMost,
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
+        UpdateWallpaperBackdrop();
     }
 
-    private void UpdateDisplayButton(int monitorCount)
+    private void UpdateDisplayButtons(int monitorCount)
     {
-        var button = View.Home.DisplayButton;
-        button.IsEnabled = monitorCount > 1;
-        button.ToolTip = monitorCount > 1 ? "Pindah layar" : "Hanya satu layar terdeteksi";
+        foreach (var button in new[] { View.SystemPage.DisplayButton, View.SettingsPage.DisplayButton })
+        {
+            button.IsEnabled = monitorCount > 1;
+            button.ToolTip = monitorCount > 1 ? "Pindah layar" : "Hanya satu layar terdeteksi";
+        }
     }
 
     private void MoveToNextMonitor()
@@ -424,9 +590,8 @@ public partial class IslandWindow : Window
             return;
         }
 
-        var current = monitors.ToList().FindIndex(m => m.Device == _monitorDevice);
-        _monitorDevice = monitors[Placement.NextIndex(Math.Max(current, 0), monitors.Count)].Device;
-        Reposition();
+        var current = monitors.ToList().FindIndex(m => m.Device == CurrentMonitor(monitors)?.Device);
+        _viewModel.Settings.Monitor = monitors[Placement.NextIndex(Math.Max(current, 0), monitors.Count)].Device;
     }
 
     private void OnGlobalMouseDown(int x, int y)
@@ -463,6 +628,7 @@ public partial class IslandWindow : Window
 
         Visibility = active ? Visibility.Hidden : Visibility.Visible;
         _backdrop?.SetPaused(active);
+        UpdateTicker();
         _log.Info(active ? "Hidden for a full-screen app" : "Shown again");
     }
 }

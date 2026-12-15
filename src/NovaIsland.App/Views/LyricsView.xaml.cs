@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,20 +11,49 @@ public partial class LyricsView : UserControl
 {
     public LyricsView() => InitializeComponent();
 
-    /// <summary>Slides and fades the three lines when the active line changes.</summary>
+    private const double RowHeight = 38;
+    private const double ViewportHeight = 152;
+
+    private IslandViewModel? _viewModel;
+    private Func<bool> _animate = () => false;
+
+    /// <summary>Keeps the active line in the middle, scrolling there when motion is allowed.</summary>
     public void Attach(IslandViewModel viewModel, Func<bool> animationsEnabled)
     {
+        _viewModel = viewModel;
+        _animate = animationsEnabled;
         viewModel.Music.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(MusicViewModel.CurrentIndex) || !IsVisible || !animationsEnabled())
+            if (e.PropertyName == nameof(MusicViewModel.CurrentIndex))
             {
-                return;
+                ScrollToCurrent(IsVisible && _animate());
             }
-
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            var duration = TimeSpan.FromMilliseconds(260);
-            LineShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, duration) { EasingFunction = ease });
-            Lines.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, duration) { EasingFunction = ease });
         };
+        ScrollToCurrent(false);
+    }
+
+    private void ScrollToCurrent(bool animate)
+    {
+        var index = Math.Max(0, _viewModel?.Music.CurrentIndex ?? 0);
+        var target = ((ViewportHeight - RowHeight) / 2) - (index * RowHeight);
+        if (!animate)
+        {
+            Scroll.BeginAnimation(TranslateTransform.YProperty, null);
+            Scroll.Y = target;
+            return;
+        }
+
+        Scroll.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(360))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+        });
+    }
+
+    private void OnLineClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LyricRow row })
+        {
+            _viewModel?.Music.Seek(row.Start);
+        }
     }
 }

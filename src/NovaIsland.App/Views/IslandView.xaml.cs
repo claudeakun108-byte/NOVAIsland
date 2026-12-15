@@ -1,15 +1,24 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using NovaIsland.App.Animations;
+using NovaIsland.App.Theming;
 using NovaIsland.Core.Island;
+using NovaIsland.Core.Music;
+using NovaIsland.Core.Settings;
+using NovaIsland.Core.Theming;
 
 namespace NovaIsland.App.Views;
 
-/// <summary>The island's visuals: it morphs between shapes and cross-fades pages. No Win32 behaviour here.</summary>
+/// <summary>The island's visuals: shape morphing, page transitions, navigation and theme. No Win32 here.</summary>
 public partial class IslandView : UserControl
 {
+    private const double EdgeMargin = 16;
+    private const double NavSpace = 56;
+    private const double NavItemWidth = 98.4; // (500 - border and padding) / 5
+
     private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
         "Progress", typeof(double), typeof(IslandView),
         new PropertyMetadata(1.0, (d, e) => ((IslandView)d).ApplyShape((double)e.NewValue)));
@@ -19,10 +28,17 @@ public partial class IslandView : UserControl
     private IslandShape _to = IslandGeometry.For(IslandState.Compact);
     private IslandShape _current = IslandGeometry.For(IslandState.Compact);
     private IslandState _state = IslandState.Compact;
+    private IslandViewModel? _viewModel;
+    private Func<MotionProfile> _motion = () => MotionProfile.Still;
+    private Theme _theme;
+    private bool _hovering;
+    private bool _pressed;
 
     public IslandView()
     {
         InitializeComponent();
+        _theme = new AppSettings().ResolveTheme(null);
+        Indicator.Width = NavItemWidth;
         _pages = new()
         {
             [IslandState.Compact] = Compact,
@@ -30,6 +46,7 @@ public partial class IslandView : UserControl
             [IslandState.Music] = Music,
             [IslandState.Lyrics] = Lyrics,
             [IslandState.Prayer] = Prayer,
+            [IslandState.System] = SystemPage,
             [IslandState.Settings] = SettingsPage,
             [IslandState.Notification] = Notice,
         };
@@ -40,30 +57,91 @@ public partial class IslandView : UserControl
             page.Visibility = state == _state ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        ApplyShape(1);
+        CloseButton.Visibility = NavBar.Visibility = Visibility.Collapsed;
+
+        Island.MouseEnter += (_, _) => SetPointer(hovering: true, pressed: false);
+        Island.MouseLeave += (_, _) => SetPointer(hovering: false, pressed: false);
+        Island.PreviewMouseLeftButtonDown += (_, _) => SetPointer(_hovering, pressed: true);
+        Island.PreviewMouseLeftButtonUp += (_, _) => SetPointer(_hovering, pressed: false);
     }
 
     public FrameworkElement CurrentPage => _pages[_state];
 
     /// <summary>The island's rectangle in this view's own coordinates.</summary>
-    public Rect IslandBounds => new(
-        (IslandGeometry.HostWidth - _current.Width) / 2, IslandGeometry.TopMargin, _current.Width, _current.Height);
+    public Rect IslandBounds
+    {
+        get
+        {
+            var left = Island.HorizontalAlignment switch
+            {
+                HorizontalAlignment.Left => EdgeMargin,
+                HorizontalAlignment.Right => IslandGeometry.HostWidth - EdgeMargin - _current.Width,
+                _ => (IslandGeometry.HostWidth - _current.Width) / 2,
+            };
+            return new(left, IslandGeometry.TopMargin, _current.Width, _current.Height);
+        }
+    }
 
+    /// <summary>Connects the view model. <paramref name="motion"/> is asked before every animation.</summary>
+    public void Attach(IslandViewModel viewModel, Func<MotionProfile> motion)
+    {
+        _viewModel = viewModel;
+        _motion = motion;
+        DataContext = viewModel;
+        viewModel.Music.PropertyChanged += OnMusicChanged;
+        Lyrics.Attach(viewModel, () => !_motion().Reduced);
+        ApplyMedia();
+        Show(viewModel.State, animate: false);
+    }
+
+    public void ApplyTheme(Theme theme)
+    {
+        _theme = theme;
+        ThemeEngine.Apply(Resources, theme);
+        ApplyMedia();
+    }
+
+    public void SetPosition(IslandPosition position)
+    {
+        Island.HorizontalAlignment = position switch
+        {
+            IslandPosition.Left => HorizontalAlignment.Left,
+            IslandPosition.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center,
+        };
+        Island.Margin = new Thickness(
+            position == IslandPosition.Left ? EdgeMargin : 0, IslandGeometry.TopMargin,
+            position == IslandPosition.Right ? EdgeMargin : 0, 0);
+        ApplyShape((double)GetValue(ProgressProperty));
+    }
+
+    /// <summary>Shows a state, or reshapes the current one when settings or activity changed.</summary>
     public void Show(IslandState state, bool animate)
     {
         var previous = _state;
         _state = state;
+        var motion = _motion();
+        var morph = animate && !motion.Reduced;
+
         _from = _current;
-        _to = IslandGeometry.For(state);
+        _to = _viewModel is null
+            ? IslandGeometry.For(state)
+            : IslandGeometry.For(state, _viewModel.Activity, _viewModel.Settings.CompactScale,
+                _viewModel.Settings.ExpandedWidth);
+
+        var expanded = state is not (IslandState.Compact or IslandState.Notification);
+        var page = _pages[state];
+        page.Width = _to.Width;
+        page.Height = expanded ? _to.Height - NavSpace : _to.Height;
 
         BeginAnimation(ProgressProperty, null);
-        if (animate)
+        if (morph)
         {
             SetValue(ProgressProperty, 0.0);
-            var growing = _to.Width * _to.Height > _from.Width * _from.Height;
-            BeginAnimation(ProgressProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(growing ? 520 : 320))
+            var growing = _to.Width * _to.Height >= _from.Width * _from.Height;
+            BeginAnimation(ProgressProperty, new DoubleAnimation(0, 1, motion.Time(growing ? 540 : 340))
             {
-                EasingFunction = growing ? new SpringEase() : new CubicEase { EasingMode = EasingMode.EaseOut },
+                EasingFunction = growing ? new SpringEase { Bounce = motion.Bounce } : MotionProfile.Out(),
             });
         }
         else
@@ -72,12 +150,19 @@ public partial class IslandView : UserControl
             ApplyShape(1);
         }
 
+        UpdateChrome(previous, state, animate, motion);
+
         if (previous != state)
         {
-            FadeOut(_pages[previous], animate);
+            FadeOut(_pages[previous], animate, motion);
+            FadeIn(page, animate, motion, previous);
+        }
+        else if (page.Visibility != Visibility.Visible)
+        {
+            page.Visibility = Visibility.Visible;
         }
 
-        FadeIn(_pages[state], animate);
+        SetPointer(_hovering, pressed: false);
     }
 
     public void SetBackdrop(ImageSource? image)
@@ -87,32 +172,140 @@ public partial class IslandView : UserControl
         Island.HasBackdrop = image is not null;
     }
 
-    public void SetHover(bool hovering) => HoverLight.BeginAnimation(
-        OpacityProperty, new DoubleAnimation(hovering ? 0.045 : 0, TimeSpan.FromMilliseconds(160)));
-
-    private static void FadeIn(FrameworkElement page, bool animate)
+    private static int NavIndex(IslandState state) => state switch
     {
-        var shift = (TranslateTransform)page.RenderTransform;
-        page.BeginAnimation(OpacityProperty, null);
-        shift.BeginAnimation(TranslateTransform.YProperty, null);
-        page.Visibility = Visibility.Visible;
-        page.IsHitTestVisible = true;
-        if (!animate)
+        IslandState.Home => 0,
+        IslandState.Music or IslandState.Lyrics => 1,
+        IslandState.Prayer => 2,
+        IslandState.System => 3,
+        IslandState.Settings => 4,
+        _ => -1,
+    };
+
+    private void UpdateChrome(IslandState previous, IslandState state, bool animate, MotionProfile motion)
+    {
+        var index = NavIndex(state);
+        var wasOpen = NavIndex(previous) >= 0;
+        if (index < 0)
         {
-            page.Opacity = 1;
+            CloseButton.Visibility = NavBar.Visibility = Visibility.Collapsed;
             return;
         }
 
-        page.Opacity = 0;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var delay = TimeSpan.FromMilliseconds(90);
-        var length = TimeSpan.FromMilliseconds(240);
-        page.BeginAnimation(OpacityProperty, new DoubleAnimation(1, length) { BeginTime = delay, EasingFunction = ease });
-        shift.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(10, 0, length) { BeginTime = delay, EasingFunction = ease });
+        CloseButton.Visibility = NavBar.Visibility = Visibility.Visible;
+        NavBar.Width = Math.Min(500, _to.Width - 32);
+        ((RadioButton)NavItems.Children[index]).IsChecked = true;
+
+        var target = index * NavItemWidth;
+        IndicatorShift.BeginAnimation(TranslateTransform.XProperty, null);
+        if (animate && wasOpen && !motion.Reduced)
+        {
+            var from = IndicatorShift.X;
+            IndicatorShift.X = target;
+            IndicatorShift.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(from, target, motion.Time(380))
+                {
+                    EasingFunction = new SpringEase { Bounce = motion.Bounce * 0.6 },
+                    FillBehavior = FillBehavior.Stop,
+                });
+        }
+        else
+        {
+            IndicatorShift.X = target;
+        }
+
+        if (animate && !wasOpen)
+        {
+            Enter(NavBar, motion, delay: 150, x: 0, y: motion.Reduced ? 0 : 12);
+            Enter(CloseButton, motion, delay: 150, x: 0, y: 0);
+        }
     }
 
-    private void FadeOut(FrameworkElement page, bool animate)
+    private void FadeIn(FrameworkElement page, bool animate, MotionProfile motion, IslandState previous)
+    {
+        var shift = (TranslateTransform)page.RenderTransform;
+        page.BeginAnimation(OpacityProperty, null);
+        shift.BeginAnimation(TranslateTransform.XProperty, null);
+        shift.BeginAnimation(TranslateTransform.YProperty, null);
+        page.Visibility = Visibility.Visible;
+        page.IsHitTestVisible = true;
+        page.Opacity = 1;
+        if (!animate)
+        {
+            return;
+        }
+
+        if (motion.Reduced)
+        {
+            Enter(page, motion, delay: 0, x: 0, y: 0);
+            return;
+        }
+
+        var from = NavIndex(previous);
+        var to = NavIndex(_state);
+        if (from >= 0 && to >= 0)
+        {
+            // Between pages: slide from the side the navigation moved towards.
+            var direction = to > from || _state == IslandState.Lyrics ? 1 : -1;
+            Enter(page, motion, delay: 60, x: 22 * direction, y: 0);
+            return;
+        }
+
+        Enter(page, motion, delay: 60, x: 0, y: 8);
+
+        // Opening: the sections of the page settle one after another.
+        if (to >= 0 && page is UserControl { Content: Panel panel })
+        {
+            var order = 0;
+            foreach (FrameworkElement child in panel.Children)
+            {
+                if (child.RenderTransform is not (TranslateTransform or MatrixTransform))
+                {
+                    continue;
+                }
+
+                if (child.RenderTransform is not TranslateTransform)
+                {
+                    child.RenderTransform = new TranslateTransform();
+                }
+
+                Enter(child, motion, delay: 100 + (55 * Math.Min(order++, 4)), x: 0, y: 14);
+            }
+        }
+    }
+
+    /// <summary>Fades an element in from an offset. It ends on its own values, so nothing stays overridden.</summary>
+    private static void Enter(FrameworkElement element, MotionProfile motion, double delay, double x, double y)
+    {
+        element.BeginAnimation(OpacityProperty, null);
+        var start = motion.Time(motion.Reduced ? 0 : delay);
+        var end = start + motion.Time(motion.Reduced ? 120 : 260);
+
+        element.BeginAnimation(OpacityProperty, Frames(0, element.Opacity, start, end));
+        if (element.RenderTransform is TranslateTransform shift)
+        {
+            shift.BeginAnimation(TranslateTransform.XProperty, x == 0 ? null : Frames(x, 0, start, end));
+            shift.BeginAnimation(TranslateTransform.YProperty, y == 0 ? null : Frames(y, 0, start, end));
+        }
+        else if (x != 0 || y != 0)
+        {
+            var created = new TranslateTransform();
+            element.RenderTransform = created;
+            created.BeginAnimation(TranslateTransform.XProperty, x == 0 ? null : Frames(x, 0, start, end));
+            created.BeginAnimation(TranslateTransform.YProperty, y == 0 ? null : Frames(y, 0, start, end));
+        }
+    }
+
+    private static DoubleAnimationUsingKeyFrames Frames(double from, double to, TimeSpan start, TimeSpan end)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(start)));
+        animation.KeyFrames.Add(new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(end), MotionProfile.Out()));
+        return animation;
+    }
+
+    private void FadeOut(FrameworkElement page, bool animate, MotionProfile motion)
     {
         page.IsHitTestVisible = false;
         if (!animate)
@@ -122,7 +315,7 @@ public partial class IslandView : UserControl
             return;
         }
 
-        var animation = new DoubleAnimation(0, TimeSpan.FromMilliseconds(90));
+        var animation = new DoubleAnimation(0, motion.Time(90));
         animation.Completed += (_, _) =>
         {
             if (page != CurrentPage)
@@ -133,12 +326,58 @@ public partial class IslandView : UserControl
         page.BeginAnimation(OpacityProperty, animation);
     }
 
+    /// <summary>The pill swells a little under the pointer and gives way when pressed.</summary>
+    private void SetPointer(bool hovering, bool pressed)
+    {
+        _hovering = hovering;
+        _pressed = pressed;
+        var motion = _motion();
+        var compact = _state == IslandState.Compact;
+        var scale = !compact || motion.Reduced ? 1 : _pressed ? 0.965 : _hovering ? 1.025 : 1;
+        var animation = new DoubleAnimation(scale, motion.Time(_pressed ? 90 : 180)) { EasingFunction = MotionProfile.Out() };
+        StageScale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+        StageScale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
+        HoverLight.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(compact && _hovering ? (_pressed ? 0.08 : 0.045) : 0, motion.Time(160)));
+    }
+
+    private void OnMusicChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MusicViewModel.TrackIndex) or nameof(MusicViewModel.IsPreview))
+        {
+            ApplyMedia();
+        }
+    }
+
+    /// <summary>The artwork, and the colour taken from it for the media views.</summary>
+    private void ApplyMedia()
+    {
+        Rgb? colour = null;
+        if (_viewModel?.Music.IsPreview == true)
+        {
+            var art = SampleArtwork.Get(_viewModel.Music.TrackIndex);
+            colour = PaletteExtractor.Dominant(Wallpaper.Pixels(art).Pixels);
+            var brush = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+            brush.Freeze();
+            Resources["Music.Artwork"] = brush;
+        }
+        else
+        {
+            Resources.Remove("Music.Artwork");
+        }
+
+        ThemeEngine.ApplyMedia(Resources, _theme, colour);
+    }
+
     private void ApplyShape(double progress)
     {
         _current = IslandGeometry.Lerp(_from, _to, progress);
         Island.Width = _current.Width;
         Island.Height = _current.Height;
         Island.Radius = _current.Radius;
-        Backdrop.Clip = new RectangleGeometry(IslandBounds, _current.Radius, _current.Radius);
+        var bounds = IslandBounds;
+        Backdrop.Clip = new RectangleGeometry(bounds, _current.Radius, _current.Radius);
+        StageScale.CenterX = bounds.Left + (bounds.Width / 2);
+        StageScale.CenterY = bounds.Top + (bounds.Height / 2);
     }
 }

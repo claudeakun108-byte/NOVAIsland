@@ -4,7 +4,7 @@ using NovaIsland.Core.Island;
 
 namespace NovaIsland.App.Services;
 
-public sealed record MonitorDetails(IntPtr Handle, string Device, bool IsPrimary, PixelRect WorkArea, uint Dpi);
+public sealed record MonitorDetails(IntPtr Handle, string Device, bool IsPrimary, PixelRect Bounds, PixelRect WorkArea, uint Dpi);
 
 public static class Monitors
 {
@@ -26,10 +26,12 @@ public static class Monitors
                 }
 
                 var work = info.Work;
+                var all = info.Monitor;
                 found.Add(new MonitorDetails(
                     monitor,
                     info.Device,
                     (info.Flags & NativeMethods.MonitorInfoPrimary) != 0,
+                    new PixelRect(all.Left, all.Top, all.Right - all.Left, all.Bottom - all.Top),
                     new PixelRect(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top),
                     dpi));
             }

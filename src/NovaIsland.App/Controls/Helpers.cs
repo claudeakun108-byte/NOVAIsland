@@ -21,6 +21,25 @@ public static class Converters
 {
     public static IValueConverter ToCorner { get; } = new CornerConverter();
 
+    /// <summary>For choice buttons: checked when the bound value equals the parameter.</summary>
+    public static new IValueConverter Equals { get; } = new EqualsConverter();
+
+    private sealed class EqualsConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+            string.Equals(value?.ToString(), parameter as string, StringComparison.OrdinalIgnoreCase);
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (value is not true)
+            {
+                return Binding.DoNothing;
+            }
+
+            return targetType.IsEnum ? Enum.Parse(targetType, (string)parameter) : parameter;
+        }
+    }
+
     private sealed class CornerConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
@@ -38,7 +57,15 @@ public sealed class Sparkline : FrameworkElement
         nameof(Values), typeof(IReadOnlyList<double>), typeof(Sparkline),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static readonly Pen Line = CreatePen();
+    public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
+        nameof(Stroke), typeof(Brush), typeof(Sparkline),
+        new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Brush Stroke
+    {
+        get => (Brush)GetValue(StrokeProperty);
+        set => SetValue(StrokeProperty, value);
+    }
 
     public IReadOnlyList<double>? Values
     {
@@ -73,13 +100,6 @@ public sealed class Sparkline : FrameworkElement
         }
 
         geometry.Freeze();
-        drawingContext.DrawGeometry(null, Line, geometry);
-    }
-
-    private static Pen CreatePen()
-    {
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x4F, 0xB0, 0xFF)), 1.6) { LineJoin = PenLineJoin.Round };
-        pen.Freeze();
-        return pen;
+        drawingContext.DrawGeometry(null, new Pen(Stroke, 1.6) { LineJoin = PenLineJoin.Round }, geometry);
     }
 }

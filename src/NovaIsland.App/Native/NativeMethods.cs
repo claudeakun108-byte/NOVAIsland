@@ -208,4 +208,9 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll")]
     public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+    public const int SpiGetDeskWallpaper = 0x0073;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SystemParametersInfoW")]
+    public static extern bool SystemParametersInfo(int action, int size, System.Text.StringBuilder value, int flags);
 }

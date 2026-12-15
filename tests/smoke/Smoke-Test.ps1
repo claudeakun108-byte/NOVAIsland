@@ -12,6 +12,8 @@ Add-Type -Namespace Nova -Name Win32 -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
 [DllImport("user32.dll")] public static extern IntPtr GetWindowLongPtrW(IntPtr h, int i);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(int action, int param, string value, int flags);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(int action, int param, System.Text.StringBuilder value, int flags);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, IntPtr e);
@@ -63,11 +65,25 @@ function Press([byte[]]$keys) {
 function Shot([string]$name) {
     [void][Nova.Win32]::SetCursorPos(20, 600); Start-Sleep -Milliseconds 500
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $height = [Math]::Min(340, $b.Height)
+    $height = [Math]::Min(520, $b.Height)
     $bmp = [System.Drawing.Bitmap]::new($b.Width, $height)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, [System.Drawing.Size]::new($b.Width, $height))
     $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
+}
+function Set-Wallpaper([string]$path) { [void][Nova.Win32]::SystemParametersInfoW(0x14, 0, $path, 3); Start-Sleep -Seconds 3 }
+function New-Wallpaper([string]$name, [System.Drawing.Color]$colour) {
+    $file = Join-Path $out "$name.bmp"
+    $bmp = [System.Drawing.Bitmap]::new(320, 180); $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.Clear($colour); $g.Dispose(); $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose()
+    (Resolve-Path $file).Path
+}
+function Last-Wallpaper-Hue {
+    if (-not (Test-Path $log)) { return -1 }
+    $line = Select-String -Path $log -Pattern 'Wallpaper analysed, main colour (#[0-9A-F]{6})' | Select-Object -Last 1
+    if (-not $line) { return -1 }
+    $hex = $line.Matches[0].Groups[1].Value
+    [System.Drawing.Color]::FromArgb([Convert]::ToInt32($hex.Substring(1), 16)).GetHue()
 }
 function Click-Outside {
     $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -84,10 +100,16 @@ $shell = (Get-Process -Id $PID).Path
 $backdrop = Start-Process $shell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Backdrop.ps1') -PassThru -WindowStyle Hidden
 try {
     Start-Sleep -Seconds 5
-    # First run without live blur: with it on, the island is deliberately absent from screenshots.
-    Set-Content $settings '{"LiveBlur": false}'
+    $originalWallpaper = [System.Text.StringBuilder]::new(520)
+    [void][Nova.Win32]::SystemParametersInfoW(0x73, 520, $originalWallpaper, 0)
+    $orange = New-Wallpaper 'wall-orange' ([System.Drawing.Color]::FromArgb(255, 235, 120, 30))
+    $green = New-Wallpaper 'wall-green' ([System.Drawing.Color]::FromArgb(255, 40, 180, 90))
+    Set-Wallpaper $orange
+
+    # Default settings: adaptive colours, wallpaper backdrop (visible in screenshots).
+    Remove-Item $settings -ErrorAction SilentlyContinue
     $script:app = Start-Process $Exe -PassThru
-    Start-Sleep -Seconds 6
+    Start-Sleep -Seconds 7
     Check 'process stays running' (-not $script:app.HasExited)
     $h = [Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')
     Check 'window exists' ($h -ne [IntPtr]::Zero)
@@ -95,40 +117,61 @@ try {
     Check 'always on top' (($ex -band 0x8) -ne 0)
     Check 'hidden from Alt+Tab' (($ex -band 0x80) -ne 0)
     Check 'does not activate' (($ex -band 0x08000000) -ne 0)
+    $hue = Last-Wallpaper-Hue
+    Check "adaptive theme reads the orange wallpaper (hue $hue)" ($hue -ge 15 -and $hue -le 40)
     Shot '1-compact'
 
     Click 'CompactButton'
     Check 'click expands' ((Count-Log 'Island expanded') -eq 1)
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 2
     Shot '2-expanded'
 
-    Click 'MusicButton'
-    Check 'opens music' ((Count-Log 'State: Music') -eq 1)
+    Click 'NavMusic'
+    Check 'navigation opens music' ((Count-Log 'State: Music') -eq 1)
     Shot '3-music-empty'
     Click 'PreviewMusicButton'
     Check 'music preview shows controls' ($null -ne (Find-Element 'PlayButton'))
     Shot '4-music-preview'
-    Click 'PlayButton'
+    Click 'NextButton'
+    Shot '4b-music-track2'
     Click 'LyricsButton'
     Check 'opens lyrics' ((Count-Log 'State: Lyrics') -eq 1)
     Shot '5-lyrics-preview'
     Click 'BackButton'
     Check 'back from lyrics returns to music' ((Count-Log 'State: Music') -eq 2)
-    Click 'BackButton'
+    Shot '5b-music-playing'
+    Start-Sleep -Seconds 1
 
-    Click 'PrayerButton'
+    Click 'NavPrayer'
     Check 'opens prayer' ((Count-Log 'State: Prayer') -eq 1)
     Click 'PreviewPrayerButton'
     Check 'prayer preview shows a countdown' ($null -ne (Find-Element 'Countdown'))
     Shot '6-prayer-preview'
-    Click 'BackButton'
 
-    Click 'SettingsButton'
+    Click 'NavSystem'
+    Check 'opens system' ((Count-Log 'State: System') -eq 1)
+    Shot '7-system'
+
+    Click 'NavSettings'
     Check 'opens settings' ((Count-Log 'State: Settings') -eq 1)
-    Shot '7-settings'
-    Click 'NoticeToggle'
-    Check 'a setting is saved' ((Get-Content $settings -Raw) -match '"Notifications": false')
-    Click 'BackButton'
+    Shot '8-settings-adaptive'
+    Click 'ModePreset'
+    Shot '9-settings-preset'
+    Click 'PresetRose'
+    Check 'preset is saved' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"Preset": "Rose"')
+    Check 'theme changed to the preset' ((Count-Log 'Theme accent') -ge 2)
+    Click 'ModeManual'
+    Shot '10-settings-manual'
+    Click 'TabGlass'
+    Shot '11-settings-glass'
+    Click 'TabMotion'
+    Click 'ReducedMotionToggle'
+    Shot '12-settings-motion'
+    Click 'TabLayout'
+    Click 'PositionRight'
+    Shot '13-layout-right'
+    Check 'position and motion saved' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"Position": "Right"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": true')
+    Click 'PositionCenter'
 
     Click-Outside
     Check 'outside click collapses' ((Count-Log 'Island collapsed') -eq 1)
@@ -152,40 +195,75 @@ try {
     Start-Sleep -Seconds 3
 
     $used = Measure-Cpu 20
-    Write-Host ("idle CPU without live blur: {0:N0} ms over 20 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+    Write-Host ("idle CPU (compact, wallpaper backdrop): {0:N0} ms over 20 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
     Check 'idle CPU below 1% of one core' ($used -lt 200)
 
+    # Music keeps playing in the pill while collapsed.
     Click 'CompactButton'
-    Click 'SettingsButton'
+    Click 'NavMusic'
+    Click 'PreviewMusicButton'
+    Click-Outside
+    Shot '14-compact-music'
+    $used = Measure-Cpu 15
+    Write-Host ("compact with music playing: {0:N0} ms over 15 s" -f $used)
+    Check 'compact with music below 5% of one core' ($used -lt 750)
+    Click 'CompactButton'
+    $used = Measure-Cpu 10
+    Write-Host ("open panel: {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+    Click 'NavSettings'
     Click 'QuitButton'
     Check 'quit button closes the app' ($script:app.WaitForExit(10000))
 
-    # Second run with the default settings, so live blur is on.
-    Remove-Item $settings
+    # Settings survive a restart; a new wallpaper changes the adaptive colour.
+    $before = Get-Content $settings -Raw
     $script:app = Start-Process $Exe -PassThru
     Start-Sleep -Seconds 6
-    Check 'starts with live blur' ((Count-Log 'Live blur on') -ge 1)
-    $used = Measure-Cpu 20
-    Write-Host ("idle CPU with live blur: {0:N0} ms over 20 s" -f $used)
-    Check 'idle CPU with live blur below 5% of one core' ($used -lt 1000)
     Click 'CompactButton'
-    $used = Measure-Cpu 10
-    Write-Host ("open panel with live blur: {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
-    Check 'still running with the panel open' (-not $script:app.HasExited)
-    Click 'SettingsButton'
-    Click 'BlurToggle'
-    Check 'live blur can be switched off' ((Count-Log 'Live blur off') -eq 1)
+    Click 'NavSettings'
+    Check 'settings are kept after restart' ((Get-Content $settings -Raw) -match '"Preset": "Rose"' -and $before -match '"ThemeMode": "Manual"')
+    Click 'TabAppearance'
+    Click 'ModeAdaptive'
+    $logLines = Count-Log 'Wallpaper analysed'
+    Set-Wallpaper $green
+    Start-Sleep -Seconds 2
+    $hue = Last-Wallpaper-Hue
+    Check "a new wallpaper is detected (hue $hue)" ((Count-Log 'Wallpaper analysed') -gt $logLines -and $hue -ge 100 -and $hue -le 160)
+    Shot '15-adaptive-green'
+    Click 'TabGeneral'
+    Click 'ResetButton'
+    Check 'reset restores defaults' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"ThemeMode": "Adaptive"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": false')
     Click 'QuitButton'
     Check 'clean exit' ($script:app.WaitForExit(10000))
+
+    # Live backdrop mode (the island is then left out of screenshots on purpose).
+    Set-Content $settings '{"Backdrop": "Live"}'
+    $script:app = Start-Process $Exe -PassThru
+    Start-Sleep -Seconds 6
+    Check 'live backdrop starts' ((Count-Log 'Live blur on') -ge 1)
+    $used = Measure-Cpu 15
+    Write-Host ("idle CPU with live backdrop: {0:N0} ms over 15 s" -f $used)
+    Check 'idle CPU with live backdrop below 5% of one core' ($used -lt 750)
+    Click 'CompactButton'
+    $used = Measure-Cpu 10
+    Write-Host ("open panel with live backdrop: {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+    Check 'still running with the panel open' (-not $script:app.HasExited)
+    Click 'NavSettings'
+    Click 'TabGlass'
+    Click 'BackdropNone'
+    Check 'live backdrop can be switched off' ((Count-Log 'Live blur off') -eq 1)
+    Click 'TabGeneral'
+    Click 'QuitButton'
+    Check 'clean exit with live backdrop' ($script:app.WaitForExit(10000))
 
     Check 'no errors in the log' ((Count-Log '[ERROR]') -eq 0)
 
     $render = Start-Process $Exe -ArgumentList '--render-previews', "`"$($out.FullName)`"" -PassThru
-    Check 'design sheet renders' ($render.WaitForExit(30000) -and (Test-Path (Join-Path $out 'design-sheet.png')))
+    Check 'design sheets render' ($render.WaitForExit(60000) -and (Test-Path (Join-Path $out 'design-music.png')) -and (Test-Path (Join-Path $out 'design-settings.png')))
 }
 finally {
     if ($script:app -and -not $script:app.HasExited) { Stop-Process -Id $script:app.Id -Force }
     if (-not $backdrop.HasExited) { Stop-Process -Id $backdrop.Id -Force }
+    if ($originalWallpaper -and $originalWallpaper.Length -gt 0) { [void][Nova.Win32]::SystemParametersInfoW(0x14, 0, $originalWallpaper.ToString(), 3) }
     if ($savedSettings) { Set-Content $settings $savedSettings -NoNewline } else { Remove-Item $settings -ErrorAction SilentlyContinue }
     if (Test-Path $log) { Copy-Item $log $out; Write-Host '--- nova.log ---'; Get-Content $log }
 }

@@ -3,12 +3,57 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:NovaIsland.App.Controls"
              xmlns:views="clr-namespace:NovaIsland.App.Views"
-             Width="720" Height="300" Focusable="False" UseLayoutRounding="False"
+             Width="760" Height="490" Focusable="False" UseLayoutRounding="False"
              FontFamily="{StaticResource Glass.Font}" TextOptions.TextFormattingMode="Ideal">
-    <Grid>
+    <UserControl.Resources>
+        <!-- Navigation items; the selection is one pill that slides between them. -->
+        <Style x:Key="Nav" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Glass.TextMuted}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="{Binding RelativeSource={RelativeSource Self}, Path=(controls:KeyboardMode.IsEnabled)}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Ring}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                            <Border x:Name="Hover" CornerRadius="17" Background="#FFFFFF" Opacity="0" Margin="1,0" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="0.07" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Root" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.95" ScaleY="0.95" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Glass.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Nav.Icon" TargetType="Path" BasedOn="{StaticResource Icon}">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- Scaled as one piece for the hover and press response of the pill. -->
+    <Grid x:Name="Stage">
+        <Grid.RenderTransform>
+            <ScaleTransform x:Name="StageScale" />
+        </Grid.RenderTransform>
+
         <!-- Blurred copy of what lies behind the window, clipped to the island. -->
         <Image x:Name="Backdrop" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"
                RenderOptions.BitmapScalingMode="HighQuality" />
+
         <controls:GlassSurface x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,8,0,0">
             <Grid>
                 <Rectangle x:Name="HoverLight" Fill="White" Opacity="0" IsHitTestVisible="False" />
@@ -17,8 +62,75 @@
                 <views:MusicView x:Name="Music" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:LyricsView x:Name="Lyrics" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:PrayerView x:Name="Prayer" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:SystemView x:Name="SystemPage" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:SettingsView x:Name="SettingsPage" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:NotificationView x:Name="Notice" VerticalAlignment="Top" HorizontalAlignment="Center" />
+
+                <!-- Shared by every expanded page, so the way around never disappears. -->
+                <Button x:Name="CloseButton" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,14,0"
+                        Command="{Binding CollapseCommand}" ToolTip="Tutup" AutomationProperties.Name="Tutup panel">
+                    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronUp}">
+                        <Path.LayoutTransform>
+                            <ScaleTransform ScaleX="0.75" ScaleY="0.75" />
+                        </Path.LayoutTransform>
+                    </Path>
+                </Button>
+
+                <Border x:Name="NavBar" Style="{StaticResource Card}" CornerRadius="21" Height="42" Width="500"
+                        VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Padding="3">
+                    <Grid>
+                        <Border x:Name="Indicator" HorizontalAlignment="Left" CornerRadius="17"
+                                Background="{DynamicResource Theme.AccentSoft}" BorderBrush="{StaticResource Glass.CardRim}"
+                                BorderThickness="1">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="IndicatorShift" />
+                            </Border.RenderTransform>
+                        </Border>
+                        <UniformGrid x:Name="NavItems" Rows="1">
+                            <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Command="{Binding OpenCommand}" AutomationProperties.Name="Beranda">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Nav.Icon}" Data="{StaticResource Icon.Home}" Margin="0,0,6,0">
+                                        <Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform>
+                                    </Path>
+                                    <TextBlock Text="Beranda" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavMusic" Style="{StaticResource Nav}" Command="{Binding ShowMusicCommand}" AutomationProperties.Name="Musik">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Nav.Icon}" Data="{StaticResource Icon.Music}" Margin="0,0,6,0">
+                                        <Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform>
+                                    </Path>
+                                    <TextBlock Text="Musik" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavPrayer" Style="{StaticResource Nav}" Command="{Binding ShowPrayerCommand}" AutomationProperties.Name="Salat">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Nav.Icon}" Data="{StaticResource Icon.Mosque}" Margin="0,0,6,0">
+                                        <Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform>
+                                    </Path>
+                                    <TextBlock Text="Salat" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavSystem" Style="{StaticResource Nav}" Command="{Binding ShowSystemCommand}" AutomationProperties.Name="Sistem">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Nav.Icon}" Data="{StaticResource Icon.Pulse}" Margin="0,0,6,0">
+                                        <Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform>
+                                    </Path>
+                                    <TextBlock Text="Sistem" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Command="{Binding ShowSettingsCommand}" AutomationProperties.Name="Pengaturan">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Nav.Icon}" Data="{StaticResource Icon.Sliders}" Margin="0,0,6,0">
+                                        <Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform>
+                                    </Path>
+                                    <TextBlock Text="Setelan" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+                    </Grid>
+                </Border>
             </Grid>
         </controls:GlassSurface>
     </Grid>
