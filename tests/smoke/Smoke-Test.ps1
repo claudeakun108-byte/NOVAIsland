@@ -85,6 +85,7 @@ function Last-Wallpaper-Hue {
     $hex = $line.Matches[0].Groups[1].Value
     [System.Drawing.Color]::FromArgb([Convert]::ToInt32($hex.Substring(1), 16)).GetHue()
 }
+function Saved { Start-Sleep -Seconds 1; Get-Content $settings -Raw }
 function Click-Outside {
     $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     Click-At ($work.Left + 40) ($work.Bottom - 120)
@@ -158,7 +159,7 @@ try {
     Click 'ModePreset'
     Shot '9-settings-preset'
     Click 'PresetRose'
-    Check 'preset is saved' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"Preset": "Rose"')
+    Check 'preset is saved' ((Saved) -match '"Preset": "Rose"')
     Check 'theme changed to the preset' ((Count-Log 'Theme accent') -ge 2)
     Click 'ModeManual'
     Shot '10-settings-manual'
@@ -170,7 +171,7 @@ try {
     Click 'TabLayout'
     Click 'PositionRight'
     Shot '13-layout-right'
-    Check 'position and motion saved' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"Position": "Right"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": true')
+    Check 'position and motion saved' ((Saved) -match '"Position": "Right"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": true')
     Click 'PositionCenter'
 
     Click-Outside
@@ -231,7 +232,7 @@ try {
     Shot '15-adaptive-green'
     Click 'TabGeneral'
     Click 'ResetButton'
-    Check 'reset restores defaults' ((Start-Sleep -Seconds 1; Get-Content $settings -Raw) -match '"ThemeMode": "Adaptive"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": false')
+    Check 'reset restores defaults' ((Saved) -match '"ThemeMode": "Adaptive"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": false')
     Click 'QuitButton'
     Check 'clean exit' ($script:app.WaitForExit(10000))
 
