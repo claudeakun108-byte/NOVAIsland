@@ -8,7 +8,7 @@ An original Dynamic Island-style desktop application for Windows.
 
 - Compact pill with time, date, network and battery
 - Expanded panel with shortcuts, greeting, battery, network and live CPU use
-- Settings: live blur, animations, hide in full screen, notifications (saved between runs)
+- Appearance (adaptive wallpaper colour, 7 presets, manual colours), glass (backdrop, blur, transparency, reflection, border, shadow), motion (speed, bounce, reduced motion), layout (pill size, panel width, left/centre/right, monitor), hide in full screen, notifications. All saved between runs; "Kembalikan ke default" resets
 - Short notices when the charger or network changes
 - Ctrl+Alt+N opens the island for keyboard use; Esc or a click outside closes it
 - Starting the app again opens the panel of the running copy
@@ -79,7 +79,8 @@ Logs: `%LOCALAPPDATA%\NovaIsland\logs\nova.log`
 
 ## Technical decisions
 
-- **Live blur.** The app copies the screen behind its window, blurs a small version and draws it under the glass: about 10 times a second while open, every 2 seconds when compact. For this the window is excluded from screen capture, so **the island does not appear in screenshots, recordings or screen sharing while live blur is on**. The pixels are never saved or sent. Turn it off in Pengaturan; the glass then stays translucent without blur.
+- **Backdrop.** By default the glass blurs a copy of your *wallpaper file* (analysed only when it changes; the screen is never captured), so the island appears in screenshots. The optional **live** mode (Pengaturan > Kaca) blurs the windows behind instead.
+- **Live backdrop.** The app copies the screen behind its window, blurs a small version and draws it under the glass: about 10 times a second while open, every 2 seconds when compact. For this the window is excluded from screen capture, so **the island does not appear in screenshots, recordings or screen sharing while live mode is on**. The pixels are never saved or sent. Turn it off in Pengaturan; the glass then stays translucent without blur.
 - **Fixed-size transparent window.** Only the island inside it animates. Fully transparent areas pass clicks through.
 - **Focus.** A mouse click never takes focus from your app. Only Ctrl+Alt+N makes the island focusable.
 - **Timers** run only while something visible changes (clock, CPU, preview), plus the live blur above. A mouse hook exists only while a panel is open.

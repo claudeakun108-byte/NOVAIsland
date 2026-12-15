@@ -56,3 +56,14 @@ If an earlier local Stage 1 exists outside this repository, compare it with this
 | File or area | Owner | Branch |
 |---|---|---|
 | Stage 1 | Primary developer | `feature/stage-1` |
+
+## Stage 1A.2 — Adaptive Liquid Glass (branch feature/stage-1)
+
+Done and verified on CI (windows-latest): build 0 warnings/errors, 30/30 unit tests, smoke test incl. adaptive colour following a changed wallpaper (orange then green), preset/position/reduced-motion saved and kept after restart, reset, live backdrop on/off, previews render.
+
+- Compact: thinner pill (idle shows only logo + time; Wi-Fi/battery only when relevant); music state with artwork, title and equalizer bars; prayer state (sample); hover and press scale.
+- Expanded: shared header, close and 5-item navigation with sliding indicator; pages Beranda, Musik, Salat, Sistem, Setelan.
+- Music: large artwork, colour taken from artwork for tint, glow, progress and play button; lyrics view with active line and click-to-seek. Content is still labelled sample data (real media: stage 1B).
+- Theme engine (Core: Rgb, PaletteExtractor, ThemeBuilder; App: ThemeEngine, Wallpaper), motion profile with reduced motion.
+
+Not verified on a real device: animation smoothness, hover feel, multi-monitor, 125/150% scaling, fullscreen hide, sleep/resume, live-backdrop appearance, Windows light theme (not supported yet; dark glass only).
