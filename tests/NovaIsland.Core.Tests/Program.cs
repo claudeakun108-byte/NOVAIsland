@@ -185,20 +185,21 @@ Test("settings survive a round trip, reset and damage", () =>
         var store = new SettingsStore(path);
         var settings = new AppSettings
         {
-            ThemeMode = ThemeMode.Preset, Preset = "Rose", Backdrop = BackdropMode.Live, Position = IslandPosition.Right,
+            Source = BackgroundSource.Image, ImagePath = "C:/x/y.png", Preset = "Rose", Position = IslandPosition.Right,
         };
         True(store.Save(settings), "saved");
         var loaded = store.Load();
         Equal("Rose", loaded.Preset);
-        Equal(BackdropMode.Live, loaded.Backdrop);
+        Equal(BackgroundSource.Image, loaded.Source);
+        Equal("C:/x/y.png", loaded.ImagePath);
         Equal(IslandPosition.Right, loaded.Position);
         var changes = 0;
         loaded.PropertyChanged += (_, _) => changes++;
         loaded.Reset();
-        Equal(ThemeMode.Adaptive, loaded.ThemeMode);
+        Equal(BackgroundSource.Wallpaper, loaded.Source);
         True(changes >= 4, "reset announces changes");
         File.WriteAllText(path, "{ not json");
-        Equal("Midnight", store.Load().Preset);
+        Equal("Aurora", store.Load().Preset);
     }
     finally
     {
@@ -208,11 +209,11 @@ Test("settings survive a round trip, reset and damage", () =>
 
 Test("out of range settings are clamped", () =>
 {
-    var settings = new AppSettings { Transparency = 9, CompactScale = 0, ExpandedWidth = 5000, Backdrop = (BackdropMode)42 };
+    var settings = new AppSettings { Transparency = 9, CompactScale = 0, ExpandedWidth = 5000, Source = (BackgroundSource)42 };
     Equal(1.0, settings.Transparency);
     Equal(0.85, settings.CompactScale);
-    Equal(680.0, settings.ExpandedWidth);
-    Equal(BackdropMode.Wallpaper, settings.Backdrop);
+    Equal(700.0, settings.ExpandedWidth);
+    Equal(BackgroundSource.Wallpaper, settings.Source);
 });
 
 Test("colour conversion round trips and rejects bad text", () =>
@@ -228,15 +229,43 @@ Test("colour conversion round trips and rejects bad text", () =>
     Equal("#0A0B0C", Rgb.Parse("#0a0b0c", default).Hex);
 });
 
-Test("white text stays readable on every preset and on bright tints", () =>
+Test("white text stays readable on the glass over any backdrop", () =>
 {
-    var tints = ThemeBuilder.Presets.Select(p => p.Tint).Append(ThemeBuilder.White).Append(new Rgb(255, 230, 0));
-    foreach (var tint in tints)
+    foreach (var preset in ThemeBuilder.Presets)
     {
-        var theme = ThemeBuilder.Build(ThemeBuilder.White, tint, 0.5, 0.5, 0.5, 0.5);
-        True(theme.TintTop.ContrastWith(ThemeBuilder.White) >= 7, $"top for {tint.Hex}");
-        True(theme.TintBottom.ContrastWith(ThemeBuilder.White) >= 7, $"bottom for {tint.Hex}");
+        foreach (var luminance in new[] { 0.0, 0.2, 0.5, 0.8, 1.0 })
+        {
+            foreach (var transparency in new[] { 0.0, 0.5, 1.0 })
+            {
+                var theme = ThemeBuilder.Build(preset.Accent, preset.Tint, transparency, 0, luminance, 0.5, 0.5, 0.5);
+                var grey = (byte)Math.Round(Math.Pow(luminance, 1 / 2.2) * 255);
+                var total = 1 - ((1 - theme.Scrim) * (1 - theme.BodyOpacity));
+                var mixed = new Rgb(
+                    (byte)((grey * (1 - total)) + (theme.TintBottom.R * total)),
+                    (byte)((grey * (1 - total)) + (theme.TintBottom.G * total)),
+                    (byte)((grey * (1 - total)) + (theme.TintBottom.B * total)));
+                True(mixed.ContrastWith(ThemeBuilder.White) >= 4.0, $"{preset.Name} L{luminance} T{transparency}");
+            }
+        }
     }
+});
+
+Test("a bright backdrop gets more scrim than a dark one, and overlay only adds", () =>
+{
+    var tint = ThemeBuilder.Find("Aurora").Tint;
+    var dark = ThemeBuilder.Build(tint, tint, 0.5, 0, 0.05, 0.5, 0.5, 0.5).Scrim;
+    var bright = ThemeBuilder.Build(tint, tint, 0.5, 0, 0.9, 0.5, 0.5, 0.5).Scrim;
+    var more = ThemeBuilder.Build(tint, tint, 0.5, 1, 0.05, 0.5, 0.5, 0.5).Scrim;
+    True(bright > dark, $"{bright} vs {dark}");
+    True(more >= dark && more >= 0.59, $"overlay {more}");
+});
+
+Test("brightness reads the lit part of an image", () =>
+{
+    var dark = Enumerable.Repeat(unchecked((int)0xFF101010), 1000).ToArray();
+    var mixed = Enumerable.Repeat(unchecked((int)0xFF101010), 700).Concat(Enumerable.Repeat(unchecked((int)0xFFF0F0F0), 300)).ToArray();
+    True(PaletteExtractor.Brightness(dark) < 0.02, "dark");
+    True(PaletteExtractor.Brightness(mixed) > 0.7, "bright patch counts");
 });
 
 Test("palette finds the dominant colour and ignores grey", () =>
@@ -248,17 +277,20 @@ Test("palette finds the dominant colour and ignores grey", () =>
     True(PaletteExtractor.Dominant(Enumerable.Repeat(unchecked((int)0xFF808080), 100).ToArray()) is null, "grey");
 });
 
-Test("each theme mode picks its own colours", () =>
+Test("each background source picks its own colours", () =>
 {
-    var settings = new AppSettings { ThemeMode = ThemeMode.Adaptive };
-    var green = settings.ResolveTheme(new Rgb(30, 200, 90)).Accent.ToHsl().Hue;
-    True(green is > 100 and < 170, $"adaptive {green}");
-    settings.ThemeMode = ThemeMode.Preset;
+    var settings = new AppSettings { Source = BackgroundSource.Wallpaper };
+    var green = settings.ResolveTheme(new BackdropInfo(new Rgb(30, 200, 90), 0.3)).Accent.ToHsl().Hue;
+    True(green is > 100 and < 170, $"wallpaper {green}");
+    settings.Source = BackgroundSource.Preset;
     settings.Preset = "Sunset";
-    True(settings.ResolveTheme(null).Accent.ToHsl().Hue < 40, "preset");
-    settings.ThemeMode = ThemeMode.Manual;
+    True(settings.ResolveTheme(BackdropInfo.Unknown).Accent.ToHsl().Hue < 40, "preset");
+    settings.Source = BackgroundSource.Color;
+    settings.BackgroundColor = "#2040E0";
+    var blue = settings.ResolveTheme(BackdropInfo.Unknown).Accent.ToHsl().Hue;
+    True(blue is > 210 and < 250, $"colour {blue}");
     settings.AccentColor = "#FF00FF";
-    True(Math.Abs(settings.ResolveTheme(null).Accent.ToHsl().Hue - 300) < 5, "manual");
+    True(Math.Abs(settings.ResolveTheme(BackdropInfo.Unknown).Accent.ToHsl().Hue - 300) < 5, "accent override");
 });
 
 Test("wallpaper sampling follows the screen position", () =>

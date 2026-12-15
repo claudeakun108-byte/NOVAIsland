@@ -9,11 +9,10 @@
     </UserControl.Resources>
     <Grid Margin="22,0">
         <Grid.RowDefinitions>
-            <RowDefinition Height="56" />
+            <RowDefinition Height="6" />
             <RowDefinition Height="106" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Sistem" Style="{StaticResource Text.Title}" VerticalAlignment="Center" Margin="2,6,0,0" />
         <UniformGrid Grid.Row="1" Rows="1" Margin="-5,0">
             <Border Style="{StaticResource Card}" Margin="5,0" Padding="16,12">
                 <StackPanel>

@@ -9,8 +9,11 @@ using NovaIsland.Core.Theming;
 
 namespace NovaIsland.App.Theming;
 
-/// <summary>A small copy of the desktop wallpaper and its main colour.</summary>
-public sealed record WallpaperImage(string Key, int[] Pixels, int Width, int Height, Rgb? Dominant);
+/// <summary>A small copy of a background picture, with its main colour and brightness.</summary>
+public sealed record WallpaperImage(string Key, int[] Pixels, int Width, int Height, Rgb? Dominant, double Luminance)
+{
+    public BackdropInfo Info => new(Dominant, Luminance);
+}
 
 /// <summary>Reads the wallpaper file Windows is using. The screen itself is never captured here.</summary>
 public static class Wallpaper
@@ -36,9 +39,29 @@ public static class Wallpaper
             return null;
         }
 
-        var pixel = unchecked((int)0xFF000000) | (colour.R << 16) | (colour.G << 8) | colour.B;
-        var pixels = new[] { pixel, pixel, pixel, pixel };
-        return new WallpaperImage(solidKey, pixels, 2, 2, PaletteExtractor.Dominant(pixels));
+        return Solid(solidKey, colour);
+    }
+
+    /// <summary>A flat colour as a picture, lighter at the top so the glass still has some depth.</summary>
+    public static WallpaperImage Solid(string key, Rgb colour)
+    {
+        var top = unchecked((int)0xFF000000) | (Lift(colour.R) << 16) | (Lift(colour.G) << 8) | Lift(colour.B);
+        var bottom = unchecked((int)0xFF000000) | (colour.R << 16) | (colour.G << 8) | colour.B;
+        int[] pixels = [top, top, bottom, bottom];
+        return new WallpaperImage(key, pixels, 2, 2, colour, colour.Luminance);
+
+        static int Lift(int channel) => channel + ((255 - channel) / 10);
+    }
+
+    /// <summary>Decodes a picture file small. Returns null when it cannot be read.</summary>
+    public static WallpaperImage? LoadFile(string path, string key) => Decode(path, key);
+
+    public static BitmapSource ToBitmap(WallpaperImage image)
+    {
+        var bitmap = BitmapSource.Create(
+            image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, image.Pixels, image.Width * 4);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     public static (int[] Pixels, int Width, int Height) Pixels(BitmapSource source)
@@ -81,7 +104,7 @@ public static class Wallpaper
             image.EndInit();
             image.Freeze();
             var (pixels, width, height) = Pixels(image);
-            return new WallpaperImage(key, pixels, width, height, PaletteExtractor.Dominant(pixels));
+            return new WallpaperImage(key, pixels, width, height, PaletteExtractor.Dominant(pixels), PaletteExtractor.Brightness(pixels));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException
                                       or ArgumentException or System.Runtime.InteropServices.COMException)

@@ -16,8 +16,8 @@ namespace NovaIsland.App.Views;
 public partial class IslandView : UserControl
 {
     private const double EdgeMargin = 16;
-    private const double NavSpace = 56;
-    private const double NavItemWidth = 98.4; // (500 - border and padding) / 5
+    private const double HeaderHeight = IslandGeometry.HeaderHeight;
+    private const double NavItemWidth = 78; // (396 - padding) / 5 = 78
 
     private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
         "Progress", typeof(double), typeof(IslandView),
@@ -38,7 +38,13 @@ public partial class IslandView : UserControl
     {
         InitializeComponent();
         _theme = new AppSettings().ResolveTheme(null);
+        foreach (var preset in ThemeBuilder.Presets)
+        {
+            SetPictureResource("Scene." + preset.Name, Scenes.Get(preset.Name));
+        }
+
         Indicator.Width = NavItemWidth;
+        Indicator.Height = 30;
         _pages = new()
         {
             [IslandState.Compact] = Compact,
@@ -57,7 +63,7 @@ public partial class IslandView : UserControl
             page.Visibility = state == _state ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        CloseButton.Visibility = NavBar.Visibility = Visibility.Collapsed;
+        Header.Visibility = Visibility.Collapsed;
 
         Island.MouseEnter += (_, _) => SetPointer(hovering: true, pressed: false);
         Island.MouseLeave += (_, _) => SetPointer(hovering: false, pressed: false);
@@ -101,6 +107,25 @@ public partial class IslandView : UserControl
         ApplyMedia();
     }
 
+    /// <summary>The picture shown as the current background in the settings preview.</summary>
+    public void SetPreview(ImageSource? image) => SetPictureResource("Backdrop.Preview", image);
+
+    /// <summary>The chosen-but-not-applied picture.</summary>
+    public void SetImagePreview(ImageSource? image) => SetPictureResource("Image.Preview", image);
+
+    private void SetPictureResource(string key, ImageSource? image)
+    {
+        if (image is null)
+        {
+            Resources.Remove(key);
+            return;
+        }
+
+        var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        brush.Freeze();
+        Resources[key] = brush;
+    }
+
     public void SetPosition(IslandPosition position)
     {
         Island.HorizontalAlignment = position switch
@@ -132,7 +157,8 @@ public partial class IslandView : UserControl
         var expanded = state is not (IslandState.Compact or IslandState.Notification);
         var page = _pages[state];
         page.Width = _to.Width;
-        page.Height = expanded ? _to.Height - NavSpace : _to.Height;
+        page.Height = expanded ? _to.Height - HeaderHeight : _to.Height;
+        page.Margin = new Thickness(0, expanded ? HeaderHeight : 0, 0, 0);
 
         BeginAnimation(ProgressProperty, null);
         if (morph)
@@ -189,12 +215,11 @@ public partial class IslandView : UserControl
         var wasOpen = NavIndex(previous) >= 0;
         if (index < 0)
         {
-            CloseButton.Visibility = NavBar.Visibility = Visibility.Collapsed;
+            Header.Visibility = Visibility.Collapsed;
             return;
         }
 
-        CloseButton.Visibility = NavBar.Visibility = Visibility.Visible;
-        NavBar.Width = Math.Min(500, _to.Width - 32);
+        Header.Visibility = Visibility.Visible;
         ((RadioButton)NavItems.Children[index]).IsChecked = true;
 
         var target = index * NavItemWidth;
@@ -217,8 +242,8 @@ public partial class IslandView : UserControl
 
         if (animate && !wasOpen)
         {
-            Enter(NavBar, motion, delay: 150, x: 0, y: motion.Reduced ? 0 : 12);
-            Enter(CloseButton, motion, delay: 150, x: 0, y: 0);
+            Header.RenderTransform ??= new TranslateTransform();
+            Enter(Header, motion, delay: 120, x: 0, y: motion.Reduced ? 0 : -8);
         }
     }
 

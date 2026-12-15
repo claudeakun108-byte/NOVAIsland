@@ -18,34 +18,33 @@ public static class ThemeEngine
         var bottom = ToColor(theme.TintBottom);
 
         target["Theme.Accent"] = Solid(accent);
-        target["Theme.AccentSoft"] = Solid(accent, 0.22);
+        target["Theme.AccentSoft"] = Solid(accent, 0.26);
         target["Theme.OnAccent"] = Solid(bottom);
-        target["Theme.Body"] = Gradient(new Point(0, 0), new Point(0.7, 1),
-            (WithAlpha(top, theme.BodyOpacity - 0.1), 0),
-            (WithAlpha(bottom, theme.BodyOpacity), 0.6),
-            (WithAlpha(top, theme.BodyOpacity - 0.04), 1));
-        // Without a blurred backdrop the body has to be denser to stay readable.
-        var bare = Math.Min(0.97, theme.BodyOpacity + 0.2);
-        target["Theme.BodyBare"] = Gradient(new Point(0, 0), new Point(0.7, 1),
-            (WithAlpha(top, bare), 0), (WithAlpha(bottom, bare), 0.65), (WithAlpha(top, bare), 1));
+        // Light glass: the picture behind stays visible. The scrim keeps white text readable on bright pictures.
+        target["Theme.Scrim"] = Solid(bottom, theme.Scrim);
+        target["Theme.Body"] = Gradient(new Point(0, 0), new Point(0.6, 1),
+            (WithAlpha(top, theme.BodyOpacity + 0.06), 0),
+            (WithAlpha(bottom, theme.BodyOpacity), 0.7),
+            (WithAlpha(bottom, theme.BodyOpacity + 0.03), 1));
+        // Without a picture behind (fallback), the body has to be dense to stay readable.
+        target["Theme.BodyBare"] = Gradient(new Point(0, 0), new Point(0.6, 1),
+            (WithAlpha(top, 0.9), 0), (WithAlpha(bottom, 0.88), 1));
         target["Theme.Opaque"] = Solid(bottom);
 
         var rim = theme.Border;
         target["Theme.Rim"] = Gradient(new Point(0, 0), new Point(0.35, 1),
-            (White(0.18 + (0.66 * rim)), 0),
-            (White(0.04 + (0.16 * rim)), 0.4),
-            (White(0.02 + (0.08 * rim)), 0.75),
-            (WithAlpha(accent, 0.1 + (0.5 * rim)), 1));
+            (White(0.14 + (0.5 * rim)), 0),
+            (White(0.04 + (0.1 * rim)), 0.45),
+            (White(0.03 + (0.08 * rim)), 1));
 
         var light = theme.Highlight;
         target["Theme.Sheen"] = Gradient(new Point(0, 0), new Point(0, 1),
-            (White(0.22 * light), 0), (White(0.05 * light), 0.22), (White(0), 0.5));
+            (White(0.14 * light), 0), (White(0.03 * light), 0.25), (White(0), 0.5));
         target["Theme.Refraction"] = Gradient(new Point(0, 0), new Point(1, 1),
-            (White(0), 0.18), (White(0.09 * light), 0.3), (White(0.015 * light), 0.38),
-            (White(0), 0.62), (WithAlpha(accent, 0.11 * light), 0.86), (White(0), 1));
-        target["Theme.GlintTop"] = Radial(new Point(0.06, 0), 0.4, 0.75, WithAlpha(glint, 0.34 * light));
-        target["Theme.GlintBottom"] = Radial(new Point(0.94, 1.08), 0.55, 0.8, WithAlpha(glint, 0.48 * light));
-        target["Theme.ShadowOpacity"] = theme.Shadow * 2;
+            (White(0), 0.2), (White(0.05 * light), 0.32), (White(0), 0.45));
+        target["Theme.GlintTop"] = Radial(new Point(0.08, 0), 0.4, 0.7, WithAlpha(glint, 0.1 * light));
+        target["Theme.GlintBottom"] = Radial(new Point(0.94, 1.08), 0.5, 0.7, WithAlpha(glint, 0.12 * light));
+        target["Theme.ShadowOpacity"] = theme.Shadow * 1.6;
         target["Theme.Mark"] = Gradient(new Point(0, 1), new Point(1, 0),
             (ToColor(Rgb.FromHsl(theme.Glint.ToHsl().Hue - 20, 0.9, 0.58)), 0),
             (accent, 0.6),

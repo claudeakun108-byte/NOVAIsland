@@ -46,14 +46,14 @@
                 <TextBlock x:Name="Countdown" Text="{Binding Prayer.Countdown}" Style="{StaticResource Text.Title}" FontSize="46"
                            FontWeight="Light" Foreground="{DynamicResource Theme.Accent}" Margin="0,-4,0,0" />
             </StackPanel>
-            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,48,0,8" Padding="8,8">
+            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="0,6,0,8" Padding="8,6">
                 <DockPanel>
                     <Button DockPanel.Dock="Bottom" x:Name="StopPrayerButton" Style="{StaticResource Button.Ghost}" Width="Auto" Height="24"
                             Padding="8,0" HorizontalAlignment="Right" Command="{Binding Prayer.StopPreviewCommand}" Content="Akhiri contoh" />
                     <ItemsControl ItemsSource="{Binding Prayer.Rows}" Focusable="False" VerticalAlignment="Center">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="29">
+                                <Grid Height="26">
                                     <Border x:Name="Row" CornerRadius="11" Background="{DynamicResource Theme.AccentSoft}" Opacity="0" />
                                     <DockPanel Margin="12,0">
                                         <TextBlock x:Name="At" DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />

@@ -37,7 +37,7 @@
             </StackPanel>
         </Grid>
 
-        <Grid Margin="28,0,24,0">
+        <Grid Margin="26,0,22,0">
             <Grid.Style>
     <Style TargetType="Grid">
         <Setter Property="Visibility" Value="Collapsed" />
@@ -49,13 +49,13 @@
     </Style>
 </Grid.Style>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="196" />
+                <ColumnDefinition Width="180" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Grid Width="196" Height="196" VerticalAlignment="Center" Margin="0,8,0,0">
-                <Ellipse Fill="{DynamicResource Music.Glow}" Margin="-34" IsHitTestVisible="False" />
-                <Border CornerRadius="30" Background="{DynamicResource Music.Artwork}" />
-                <Border CornerRadius="30" BorderThickness="1" BorderBrush="{DynamicResource Theme.Rim}" />
+            <Grid Width="180" Height="180" VerticalAlignment="Center" Margin="0,0,0,0">
+                <Ellipse Fill="{DynamicResource Music.Glow}" Margin="-26" IsHitTestVisible="False" />
+                <Border CornerRadius="26" Background="{DynamicResource Music.Artwork}" />
+                <Border CornerRadius="26" BorderThickness="1" BorderBrush="{DynamicResource Theme.Rim}" />
             </Grid>
             <StackPanel Grid.Column="1" Margin="28,0,0,0" VerticalAlignment="Center">
                 <DockPanel Margin="0,0,40,0" LastChildFill="False">
@@ -66,9 +66,9 @@
                     <Button x:Name="StopMusicButton" Style="{StaticResource Button.Ghost}" DockPanel.Dock="Right" Width="Auto" Height="22"
                             Padding="8,0" Command="{Binding Music.StopPreviewCommand}" Content="Akhiri" />
                 </DockPanel>
-                <TextBlock x:Name="TrackTitle" Text="{Binding Music.Title}" Style="{StaticResource Text.Title}" FontSize="28" Margin="0,10,0,0" />
+                <TextBlock x:Name="TrackTitle" Text="{Binding Music.Title}" Style="{StaticResource Text.Title}" FontSize="26" Margin="0,8,0,0" />
                 <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="14" />
-                <Slider Style="{StaticResource Slider.Music}" Margin="0,14,0,2" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"
+                <Slider Style="{StaticResource Slider.Music}" Margin="0,10,0,2" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"
                         Value="{Binding Music.PositionSeconds, Mode=TwoWay}" AutomationProperties.Name="Posisi lagu" />
                 <DockPanel LastChildFill="False">
                     <TextBlock Text="{Binding Music.PositionText}" Style="{StaticResource Text.Muted}" FontSize="11" />
@@ -96,9 +96,13 @@
                         </Button>
                         <Button x:Name="NextButton" Style="{StaticResource Button.Ghost}" Width="42" Height="42" Tag="21" Command="{Binding Music.NextCommand}" AutomationProperties.Name="Berikutnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Next}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.917" ScaleY="0.917" /></Path.LayoutTransform></Path></Button>
                     </StackPanel>
-                    <Button x:Name="LyricsButton" Style="{StaticResource Button.Ghost}" Width="40" Height="40" Tag="20" HorizontalAlignment="Right"
-                            Background="{StaticResource Glass.CardFill}" BorderBrush="{StaticResource Glass.CardRim}"
-                            Command="{Binding ShowLyricsCommand}" ToolTip="Lirik" AutomationProperties.Name="Lirik"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Lyrics}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path></Button>
+                    <Button x:Name="LyricsButton" Style="{StaticResource Button.Pill}" Height="34" Padding="12,0" HorizontalAlignment="Right"
+                            Command="{Binding ShowLyricsCommand}" AutomationProperties.Name="Lirik">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Lyrics}" Margin="0,0,6,0"><Path.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66" /></Path.LayoutTransform></Path>
+                            <TextBlock Text="Lirik" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
             </StackPanel>
         </Grid>

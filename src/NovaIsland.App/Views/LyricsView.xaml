@@ -10,11 +10,11 @@
     <Grid>
         <Grid Margin="16,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="60" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="152" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <DockPanel VerticalAlignment="Center" Margin="0,6,40,0" LastChildFill="True">
+            <DockPanel VerticalAlignment="Center" Margin="0,0,0,0" LastChildFill="True">
                 <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
                         ToolTip="Kembali ke musik" AutomationProperties.Name="Kembali ke musik"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path></Button>
                 <Border Width="36" Height="36" CornerRadius="11" Margin="6,0,11,0" Background="{DynamicResource Music.Artwork}"

@@ -158,16 +158,28 @@ try {
 
     Click 'NavSettings'
     Check 'opens settings' ((Count-Log 'State: Settings') -eq 1)
-    Shot '8-settings-adaptive'
-    Click 'ModePreset'
+    Shot '8-settings-wallpaper'
+    Click 'SourcePreset'
     Shot '9-settings-preset'
     Click 'PresetRose'
-    Check 'preset is saved' ((Saved) -match '"Preset": "Rose"')
+    Check 'preset is saved' ((Saved) -match '"Preset": "Rose"' -and (Get-Content $settings -Raw) -match '"Source": "Preset"')
     Check 'theme changed to the preset' ((Count-Log 'Theme accent') -ge 2)
-    Click 'ModeManual'
-    Shot '10-settings-manual'
+    Click 'SourceColor'
+    Shot '10-settings-color'
+    Click 'SourceImage'
+    Shot '10b-settings-image'
+    Click 'AccentAuto'
+    Click 'Accent2'
+    Check 'accent colour is saved' ((Saved) -match '"AccentColor": "#E58BE0"')
+    Click 'AccentAuto'
+    Click 'SourcePreset'
+    Click 'PresetOcean'
+    Click 'PresetRose'
     Click 'TabGlass'
     Shot '11-settings-glass'
+    Click 'TabBackground'
+    Shot '11b-settings-final'
+    Click 'TabGlass'
     Click 'TabMotion'
     Click 'ReducedMotionToggle'
     Shot '12-settings-motion'
@@ -218,23 +230,52 @@ try {
     Start-Sleep -Seconds 6
     Click 'CompactButton'
     Click 'NavSettings'
-    Check 'settings are kept after restart' ((Get-Content $settings -Raw) -match '"Preset": "Rose"' -and $before -match '"ThemeMode": "Manual"')
-    Click 'TabAppearance'
-    Click 'ModeAdaptive'
+    Check 'settings are kept after restart' ((Get-Content $settings -Raw) -match '"Preset": "Rose"' -and $before -match '"Source": "Preset"')
+    Click 'TabBackground'
+    Click 'SourceWallpaper'
     $logLines = Count-Log 'Wallpaper analysed'
     Set-Wallpaper $green
     Start-Sleep -Seconds 2
     $hue = Last-Wallpaper-Hue
     Check "a new wallpaper is detected (hue $hue)" ((Count-Log 'Wallpaper analysed') -gt $logLines -and $hue -ge 100 -and $hue -le 160)
     Shot '15-adaptive-green'
-    Click 'TabGeneral'
     Click 'ResetButton'
-    Check 'reset restores defaults' ((Saved) -match '"ThemeMode": "Adaptive"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": false')
+    Check 'reset restores defaults' ((Saved) -match '"Source": "Wallpaper"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": false')
+    Click 'TabGeneral'
     Click 'QuitButton'
     Check 'clean exit' ($script:app.WaitForExit(10000))
 
+    # A picture of the user's own, and a broken one.
+    $img = Join-Path $out 'custom.png'
+    $bmp = [System.Drawing.Bitmap]::new(640, 360); $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $brush = [System.Drawing.Drawing2D.LinearGradientBrush]::new([System.Drawing.Point]::new(0,0), [System.Drawing.Point]::new(640,360), [System.Drawing.Color]::FromArgb(255,230,70,120), [System.Drawing.Color]::FromArgb(255,40,60,200))
+    $g.FillRectangle($brush, 0, 0, 640, 360); $g.Dispose(); $bmp.Save($img, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    $json = @{ Source = 'Image'; ImagePath = (Resolve-Path $img).Path } | ConvertTo-Json
+    Set-Content $settings $json
+    $script:app = Start-Process $Exe -PassThru
+    Start-Sleep -Seconds 6
+    Check 'custom image is loaded' ((Count-Log 'Background image loaded') -ge 1)
+    Click 'CompactButton'
+    Shot '16-custom-image'
+    Click 'NavSettings'
+    Shot '16b-custom-image-settings'
+    Click 'TabGeneral'
+    Click 'QuitButton'
+    Check 'clean exit with custom image' ($script:app.WaitForExit(10000))
+    $bad = Join-Path $out 'broken.png'
+    Set-Content $bad 'this is not an image'
+    Set-Content $settings (@{ Source = 'Image'; ImagePath = (Resolve-Path $bad).Path } | ConvertTo-Json)
+    $script:app = Start-Process $Exe -PassThru
+    Start-Sleep -Seconds 6
+    Check 'a broken image falls back without crashing' ((Count-Log 'could not be read') -ge 1 -and -not $script:app.HasExited)
+    Click 'CompactButton'
+    Click 'NavSettings'
+    Click 'TabGeneral'
+    Click 'QuitButton'
+    Check 'clean exit after fallback' ($script:app.WaitForExit(10000))
+
     # Live backdrop mode (the island is then left out of screenshots on purpose).
-    Set-Content $settings '{"Backdrop": "Live"}'
+    Set-Content $settings '{"Source": "Live"}'
     $script:app = Start-Process $Exe -PassThru
     Start-Sleep -Seconds 6
     Check 'live backdrop starts' ((Count-Log 'Live blur on') -ge 1)
@@ -246,8 +287,8 @@ try {
     Write-Host ("open panel with live backdrop: {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
     Check 'still running with the panel open' (-not $script:app.HasExited)
     Click 'NavSettings'
-    Click 'TabGlass'
-    Click 'BackdropNone'
+    Click 'TabBackground'
+    Click 'SourceWallpaper'
     Check 'live backdrop can be switched off' ((Count-Log 'Live blur off') -eq 1)
     Click 'TabGeneral'
     Click 'QuitButton'

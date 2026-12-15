@@ -26,12 +26,15 @@ public static class IslandGeometry
 {
     /// <summary>Fixed size of the transparent host window; it must fit every shape, shadow and overshoot.</summary>
     public const double HostWidth = 760;
-    public const double HostHeight = 490;
+    public const double HostHeight = 548;
 
     /// <summary>Gap between the top of the window and the island.</summary>
     public const double TopMargin = 8;
 
-    public const double DefaultWidth = 600;
+    public const double DefaultWidth = 620;
+
+    /// <summary>Height of the header (logo, navigation, close) shared by every expanded page.</summary>
+    public const double HeaderHeight = 58;
 
     public static IslandShape For(
         IslandState state,
@@ -40,12 +43,12 @@ public static class IslandGeometry
         double expandedWidth = DefaultWidth) => state switch
     {
         IslandState.Compact => Pill(activity, compactScale),
-        IslandState.Home => new(expandedWidth, 244, 36),
-        IslandState.Music => new(expandedWidth, 312, 36),
-        IslandState.Lyrics => new(expandedWidth, 312, 36),
-        IslandState.Prayer => new(expandedWidth, 300, 36),
-        IslandState.System => new(expandedWidth, 252, 36),
-        IslandState.Settings => new(expandedWidth, 420, 36),
+        IslandState.Home => new(expandedWidth, 252, 34),
+        IslandState.Music => new(expandedWidth, 288, 34),
+        IslandState.Lyrics => new(expandedWidth, 288, 34),
+        IslandState.Prayer => new(expandedWidth, 262, 34),
+        IslandState.System => new(expandedWidth, 252, 34),
+        IslandState.Settings => new(expandedWidth, 476, 34),
         IslandState.Notification => new(360, 60, 30),
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };
@@ -58,14 +61,15 @@ public static class IslandGeometry
 
     private static IslandShape Pill(CompactActivity activity, double scale)
     {
-        var width = activity switch
+        // The music pill is a small player, so it is taller than the idle one.
+        var (width, height) = activity switch
         {
-            CompactActivity.Music => 300,
-            CompactActivity.Prayer => 264,
-            _ => 168,
+            CompactActivity.Music => (400.0, 56.0),
+            CompactActivity.Prayer => (264.0, 40.0),
+            _ => (176.0, 40.0),
         };
-        var height = 40 * Math.Min(scale, 1.15);
-        return new(width * scale, height, height / 2);
+        var factor = Math.Min(scale, 1.15);
+        return new(width * scale, height * factor, height * factor / 2);
     }
 
     private static double Mix(double from, double to, double amount) => from + ((to - from) * amount);

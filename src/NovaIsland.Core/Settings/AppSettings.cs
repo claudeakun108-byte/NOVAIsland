@@ -5,17 +5,6 @@ using NovaIsland.Core.Theming;
 
 namespace NovaIsland.Core.Settings;
 
-public enum BackdropMode
-{
-    /// <summary>Blurred wallpaper behind the glass. Nothing on screen is read.</summary>
-    Wallpaper,
-
-    /// <summary>Blurred copy of the windows behind. The island is left out of screen captures.</summary>
-    Live,
-
-    None,
-}
-
 public enum IslandPosition
 {
     Left,
@@ -25,45 +14,51 @@ public enum IslandPosition
 
 public sealed class AppSettings : ObservableObject
 {
-    private ThemeMode _themeMode = ThemeMode.Adaptive;
-    private string _preset = "Midnight";
-    private string _accentColor = "#5CA8FF";
-    private string _tintColor = "#121E46";
+    private BackgroundSource _source = BackgroundSource.Wallpaper;
+    private string _preset = "Aurora";
+    private string? _imagePath;
+    private string _backgroundColor = "#4A5A8C";
+    private string _accentColor = "auto";
     private double _transparency = 0.5;
     private double _blur = 0.6;
+    private double _overlay = 0.3;
     private double _border = 0.5;
     private double _highlight = 0.55;
     private double _shadow = 0.5;
-    private BackdropMode _backdrop = BackdropMode.Wallpaper;
     private double _animationSpeed = 1;
     private double _motion = 0.5;
     private bool _reducedMotion;
     private double _compactScale = 1;
-    private double _expandedWidth = 600;
+    private double _expandedWidth = 620;
     private IslandPosition _position = IslandPosition.Center;
     private string? _monitor;
     private bool _hideInFullScreen = true;
     private bool _notifications = true;
 
-    public ThemeMode ThemeMode { get => _themeMode; set => Set(ref _themeMode, Known(value)); }
+    public BackgroundSource Source { get => _source; set => Set(ref _source, Known(value)); }
 
-    public string Preset { get => _preset; set => Set(ref _preset, value ?? "Midnight"); }
+    public string Preset { get => _preset; set => Set(ref _preset, ThemeBuilder.Find(value).Name); }
 
-    public string AccentColor { get => _accentColor; set => Set(ref _accentColor, value ?? "#5CA8FF"); }
+    /// <summary>Full path of the user's picture, used when <see cref="Source"/> is Image.</summary>
+    public string? ImagePath { get => _imagePath; set => Set(ref _imagePath, value); }
 
-    public string TintColor { get => _tintColor; set => Set(ref _tintColor, value ?? "#121E46"); }
+    public string BackgroundColor { get => _backgroundColor; set => Set(ref _backgroundColor, value ?? "#4A5A8C"); }
+
+    /// <summary>"auto" follows the background; otherwise a "#RRGGBB" colour.</summary>
+    public string AccentColor { get => _accentColor; set => Set(ref _accentColor, value ?? "auto"); }
 
     public double Transparency { get => _transparency; set => Set(ref _transparency, Unit(value)); }
 
     public double Blur { get => _blur; set => Set(ref _blur, Unit(value)); }
+
+    /// <summary>Extra darkening over the picture; the readable minimum is always kept.</summary>
+    public double Overlay { get => _overlay; set => Set(ref _overlay, Unit(value)); }
 
     public double Border { get => _border; set => Set(ref _border, Unit(value)); }
 
     public double Highlight { get => _highlight; set => Set(ref _highlight, Unit(value)); }
 
     public double Shadow { get => _shadow; set => Set(ref _shadow, Unit(value)); }
-
-    public BackdropMode Backdrop { get => _backdrop; set => Set(ref _backdrop, Known(value)); }
 
     public double AnimationSpeed { get => _animationSpeed; set => Set(ref _animationSpeed, Math.Clamp(value, 0.5, 2)); }
 
@@ -73,7 +68,7 @@ public sealed class AppSettings : ObservableObject
 
     public double CompactScale { get => _compactScale; set => Set(ref _compactScale, Math.Clamp(value, 0.85, 1.3)); }
 
-    public double ExpandedWidth { get => _expandedWidth; set => Set(ref _expandedWidth, Math.Clamp(value, 560, 680)); }
+    public double ExpandedWidth { get => _expandedWidth; set => Set(ref _expandedWidth, Math.Clamp(value, 580, 700)); }
 
     public IslandPosition Position { get => _position; set => Set(ref _position, Known(value)); }
 
@@ -83,19 +78,26 @@ public sealed class AppSettings : ObservableObject
 
     public bool Notifications { get => _notifications; set => Set(ref _notifications, value); }
 
-    /// <summary>The raw accent and tint for the chosen mode. The wallpaper colour is used only when adaptive.</summary>
-    public Theme ResolveTheme(Rgb? wallpaper)
+    /// <summary>The material for the chosen source. <paramref name="backdrop"/> describes the picture behind it.</summary>
+    public Theme ResolveTheme(BackdropInfo backdrop)
     {
         var preset = ThemeBuilder.Find(Preset);
-        var fallback = ThemeBuilder.Presets[0];
-        var (accent, tint) = ThemeMode switch
+        var (accent, tint) = Source switch
         {
-            ThemeMode.Manual => (Rgb.Parse(AccentColor, fallback.Accent), Rgb.Parse(TintColor, fallback.Tint)),
-            ThemeMode.Adaptive when wallpaper is { } source => ThemeBuilder.FromSource(source),
-            ThemeMode.Adaptive => (fallback.Accent, fallback.Tint),
+            BackgroundSource.Preset => (preset.Accent, preset.Tint),
+            BackgroundSource.Color => ThemeBuilder.FromSource(Rgb.Parse(BackgroundColor, preset.Tint)),
+            _ when backdrop.Dominant is { } colour => ThemeBuilder.FromSource(colour),
             _ => (preset.Accent, preset.Tint),
         };
-        return ThemeBuilder.Build(accent, tint, Transparency, Border, Highlight, Shadow);
+        if (!AccentColor.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            accent = Rgb.Parse(AccentColor, accent);
+        }
+
+        var luminance = Source == BackgroundSource.Color
+            ? Rgb.Parse(BackgroundColor, preset.Tint).Luminance
+            : backdrop.Luminance;
+        return ThemeBuilder.Build(accent, tint, Transparency, Overlay, luminance, Border, Highlight, Shadow);
     }
 
     /// <summary>Restores every setting; each change is announced like a user edit.</summary>

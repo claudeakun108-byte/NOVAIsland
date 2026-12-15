@@ -5,6 +5,29 @@ public static class PaletteExtractor
     private const int Buckets = 24;
 
     /// <summary>
+    /// Relative luminance that most of the image stays below (85th percentile), so bright patches are not
+    /// ignored when deciding how much the glass must darken for readable text.
+    /// </summary>
+    public static double Brightness(ReadOnlySpan<int> pixels)
+    {
+        if (pixels.IsEmpty)
+        {
+            return 0.35;
+        }
+
+        var step = Math.Max(1, pixels.Length / 4096);
+        var values = new List<double>(4096);
+        for (var i = 0; i < pixels.Length; i += step)
+        {
+            var p = pixels[i];
+            values.Add(new Rgb((byte)(p >> 16), (byte)(p >> 8), (byte)p).Luminance);
+        }
+
+        values.Sort();
+        return values[Math.Min(values.Count - 1, (int)(values.Count * 0.85))];
+    }
+
+    /// <summary>
     /// The most prominent colourful hue of a BGRA image, weighted towards saturated mid-tones. Returns null for
     /// an image with practically no colour, so the caller can keep its default.
     /// </summary>

@@ -11,7 +11,6 @@ using NovaIsland.Core.Island;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
 using NovaIsland.Core.Theming;
-using ThemeMode = NovaIsland.Core.Theming.ThemeMode;
 
 namespace NovaIsland.App.Rendering;
 
@@ -58,13 +57,13 @@ internal static class PreviewRenderer
             new("Musik (kosong)", IslandState.Music),
             new("Lirik (kosong)", IslandState.Lyrics),
         ]);
-        Sheet(directory, "settings", 2, 500,
+        Sheet(directory, "settings", 2, 540,
         [
-            new("Tampilan: ikuti wallpaper", IslandState.Settings, null, 1),
-            new("Tampilan: preset", IslandState.Settings, v => v.Settings.ThemeMode = ThemeMode.Preset),
-            new("Tampilan: manual", IslandState.Settings, v => { v.Settings.ThemeMode = ThemeMode.Manual; v.Settings.AccentColor = "#E86CFF"; v.Settings.TintColor = "#3A1553"; }),
+            new("Latar & Tema: wallpaper", IslandState.Settings, null, 1),
+            new("Latar & Tema: gambar sendiri", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Image; Custom = true; }, 2),
+            new("Latar & Tema: preset", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Preset; v.Settings.Preset = "Sunset"; }),
+            new("Latar & Tema: warna solid", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Color; v.Settings.BackgroundColor = "#3B6FD6"; }),
             new("Kaca", IslandState.Settings, v => SelectTab(v, "TabGlass")),
-            new("Gerak", IslandState.Settings, v => SelectTab(v, "TabMotion")),
             new("Tata letak", IslandState.Settings, v => SelectTab(v, "TabLayout")),
         ]);
 
@@ -72,12 +71,17 @@ internal static class PreviewRenderer
         foreach (var p in ThemeBuilder.Presets)
         {
             var name = p.Name;
-            themes.Add(new($"Preset {name}", IslandState.Home, v => { v.Settings.ThemeMode = ThemeMode.Preset; v.Settings.Preset = name; }, 0, 330));
+            themes.Add(new($"Preset {name}", IslandState.Home, v => { v.Settings.Source = BackgroundSource.Preset; v.Settings.Preset = name; }, 0, 330));
         }
 
-        themes.Add(new("Adaptif: wallpaper biru", IslandState.Home, null, 0, 330));
+        themes.Add(new("Wallpaper Windows (biru)", IslandState.Home, null, 0, 330));
+        themes.Add(new("Wallpaper Windows (hangat)", IslandState.Home, null, 1, 330));
+        themes.Add(new("Wallpaper Windows (hijau)", IslandState.Home, null, 2, 330));
+        themes.Add(new("Gambar sendiri", IslandState.Home, v => { v.Settings.Source = BackgroundSource.Image; Custom = true; }, 0, 330));
         Sheet(directory, "themes", 2, 330, themes);
     }
+
+    [ThreadStatic] private static bool Custom;
 
     private static readonly DateTime Now = new(2026, 12, 14, 17, 27, 45);
 
@@ -160,18 +164,41 @@ internal static class PreviewRenderer
         }
 
         var (pixels, w, h) = Wallpaper.Pixels(paper);
-        var theme = viewModel.Settings.ResolveTheme(PaletteExtractor.Dominant(pixels));
+        var settings = viewModel.Settings;
+        WallpaperImage picture;
+        if (settings.Source == BackgroundSource.Preset)
+        {
+            picture = Scenes.Image(settings.Preset);
+        }
+        else if (settings.Source == BackgroundSource.Color)
+        {
+            picture = Wallpaper.Solid("c", Rgb.Parse(settings.BackgroundColor, default));
+        }
+        else if (settings.Source == BackgroundSource.Image)
+        {
+            // Stands in for a picture the user chose: a photo-like scene drawn at runtime.
+            picture = Scenes.Image("Ocean");
+        }
+        else
+        {
+            picture = new WallpaperImage("w", pixels, w, h, PaletteExtractor.Dominant(pixels), PaletteExtractor.Brightness(pixels));
+        }
+
+        Custom = false;
+        var theme = settings.ResolveTheme(picture.Info);
         var view = new IslandView();
         view.Attach(viewModel, () => MotionProfile.Still);
         view.ApplyTheme(theme);
-        view.Island.Opacity = 1;
+        view.SetPreview(Wallpaper.ToBitmap(picture));
 
-        var crop = new int[TileWidth * (int)IslandGeometry.HostHeight];
-        var copyHeight = Math.Min((int)IslandGeometry.HostHeight, h - y);
-        paper.CopyPixels(new Int32Rect(x, y, TileWidth, Math.Min(copyHeight, rowHeight)), crop, TileWidth * 4, 0);
-        var small = BackdropBlur.Process(crop, TileWidth, (int)IslandGeometry.HostHeight, viewModel.Settings.Blur);
-        var (ow, oh) = BackdropBlur.OutputSize(TileWidth, (int)IslandGeometry.HostHeight);
-        view.SetBackdrop(BitmapSource.Create(ow, oh, 96, 96, PixelFormats.Bgra32, null, small, ow * 4));
+        // Same mapping as the app: wallpapers line up with the screen, everything else fills the window.
+        var width = TileWidth;
+        var height = (int)IslandGeometry.HostHeight;
+        var (ow, oh) = BackdropBlur.OutputSize(width, height);
+        int[] blurred = settings.Source == BackgroundSource.Wallpaper
+            ? BackdropBlur.FromWallpaper(pixels, w, h, w, h, x, y, width, Math.Min(height, rowHeight), ow, oh, settings.Blur)
+            : BackdropBlur.FromWallpaper(picture.Pixels, picture.Width, picture.Height, width, height, 0, 0, width, height, ow, oh, settings.Blur);
+        view.SetBackdrop(BitmapSource.Create(ow, oh, 96, 96, PixelFormats.Bgra32, null, blurred, ow * 4));
 
         view.Show(tile.State, animate: false);
         if (PendingTab is { } tab && view.SettingsPage.FindName(tab) is RadioButton radio)

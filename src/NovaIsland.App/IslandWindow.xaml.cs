@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.IO;
 using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Input;
@@ -41,7 +43,15 @@ public partial class IslandWindow : Window
     private FullScreenWatcher? _fullScreen;
     private LiveBackdrop? _backdrop;
     private HwndSource? _source;
+    private readonly Dictionary<string, WallpaperImage> _scenes = new(StringComparer.OrdinalIgnoreCase);
     private WallpaperImage? _wallpaper;
+    private WallpaperImage? _custom;
+    private WallpaperImage? _solid;
+    private (string Path, WallpaperImage Image)? _pending;
+    private string? _previewKey;
+    private string? _loadingImage;
+    private string? _failedImage;
+    private bool _dialogOpen;
     private string? _loggedTheme;
     private DateTime _cpuSampled;
     private IntPtr _previousForeground;
@@ -87,6 +97,8 @@ public partial class IslandWindow : Window
             _viewModel.Settings.Reset();
             _log.Info("Settings reset to defaults");
         };
+        View.SettingsPage.ChooseImageButton.Click += (_, _) => ChooseImage();
+        View.SettingsPage.ApplyImageButton.Click += (_, _) => ApplyImage();
         View.SettingsPage.QuitButton.Click += (_, _) => Close();
         View.Notice.DismissButton.Click += (_, _) => _viewModel.DismissNotice();
     }
@@ -144,7 +156,7 @@ public partial class IslandWindow : Window
     protected override void OnDeactivated(EventArgs e)
     {
         base.OnDeactivated(e);
-        if (_keyboardMode)
+        if (_keyboardMode && !_dialogOpen)
         {
             _viewModel.CollapseCommand.Execute(null);
         }
@@ -425,14 +437,99 @@ public partial class IslandWindow : Window
 
     private bool Opaque => SystemParameters.HighContrast || !SystemStatus.TransparencyEnabled();
 
-    /// <summary>Theme colours, material and the kind of backdrop.</summary>
+    private static string ImageKey(string path)
+    {
+        var file = new FileInfo(path);
+        return string.Create(CultureInfo.InvariantCulture, $"{path}|{file.LastWriteTimeUtc.Ticks}|{file.Length}");
+    }
+
+    /// <summary>The picture behind the glass for the chosen source. Null while a file is still loading.</summary>
+    private WallpaperImage? CurrentBackground()
+    {
+        var settings = _viewModel.Settings;
+        switch (settings.Source)
+        {
+            case BackgroundSource.Preset:
+                if (!_scenes.TryGetValue(settings.Preset, out var scene))
+                {
+                    _scenes[settings.Preset] = scene = Scenes.Image(settings.Preset);
+                }
+
+                return scene;
+            case BackgroundSource.Color:
+                var colour = Rgb.Parse(settings.BackgroundColor, new Rgb(0x4A, 0x5A, 0x8C));
+                return _solid is { } solid && solid.Key == "color|" + colour.Hex
+                    ? solid
+                    : _solid = Wallpaper.Solid("color|" + colour.Hex, colour);
+            case BackgroundSource.Image:
+                if (!string.IsNullOrEmpty(settings.ImagePath) && File.Exists(settings.ImagePath))
+                {
+                    var key = ImageKey(settings.ImagePath);
+                    if (_custom?.Key == key)
+                    {
+                        return _custom;
+                    }
+
+                    if (_failedImage != key)
+                    {
+                        LoadCustomImage(settings.ImagePath, key);
+                    }
+                }
+
+                return _custom is not null && _custom.Key == (settings.ImagePath is { } p && File.Exists(p) ? ImageKey(p) : "")
+                    ? _custom
+                    : _wallpaper; // while loading, or when the file cannot be read
+            default:
+                return _wallpaper;
+        }
+    }
+
+    private async void LoadCustomImage(string path, string key)
+    {
+        if (_loadingImage == key)
+        {
+            return;
+        }
+
+        _loadingImage = key;
+        try
+        {
+            var image = await Task.Run(() => Wallpaper.LoadFile(path, key));
+            if (image is null)
+            {
+                _failedImage = key;
+                _log.Info("Background image could not be read; using the Windows wallpaper");
+            }
+            else
+            {
+                _custom = image;
+                _log.Info($"Background image loaded {image.Width}x{image.Height}, main colour {image.Dominant?.Hex ?? "none"}");
+            }
+
+            ApplyAppearance();
+        }
+        catch (Exception e)
+        {
+            _failedImage = key;
+            _log.Error("Background image failed", e);
+        }
+        finally
+        {
+            _loadingImage = null;
+        }
+    }
+
+    /// <summary>Theme colours, material, and the picture behind the glass.</summary>
     private void ApplyAppearance()
     {
         var settings = _viewModel.Settings;
-        var theme = settings.ResolveTheme(_wallpaper?.Dominant);
+        var live = settings.Source == BackgroundSource.Live && !Opaque;
+        var image = live ? null : CurrentBackground();
+        var theme = settings.ResolveTheme(live ? new BackdropInfo(null, 0.45) : image?.Info ?? BackdropInfo.Unknown);
         View.ApplyTheme(theme);
-        var description = $"{theme.Accent.Hex} ({settings.ThemeMode}"
-            + (settings.ThemeMode == NovaIsland.Core.Theming.ThemeMode.Preset ? $" {settings.Preset})" : ")");
+        var description = $"{theme.Accent.Hex} ({settings.Source}"
+            + (settings.Source == BackgroundSource.Preset ? $" {settings.Preset}" : "")
+            + (image is not null ? $", scrim {theme.Scrim:0.00}" : "") + ")";
         if (description != _loggedTheme)
         {
             _loggedTheme = description;
@@ -443,10 +540,22 @@ public partial class IslandWindow : Window
         if (_backdrop is not null)
         {
             _backdrop.Strength = settings.Blur;
-            _backdrop.SetEnabled(settings.Backdrop == BackdropMode.Live && !Opaque);
+            _backdrop.SetEnabled(live);
         }
 
-        UpdateWallpaperBackdrop();
+        UpdatePreview(image);
+        UpdateBackdrop(image);
+    }
+
+    private void UpdatePreview(WallpaperImage? image)
+    {
+        if (image?.Key == _previewKey)
+        {
+            return;
+        }
+
+        _previewKey = image?.Key;
+        View.SetPreview(image is null ? null : Wallpaper.ToBitmap(image));
     }
 
     /// <summary>Reads the wallpaper away from the UI thread, and only does work when it has changed.</summary>
@@ -481,40 +590,126 @@ public partial class IslandWindow : Window
         }
     }
 
-    /// <summary>The piece of wallpaper behind the window, blurred once per change. No screen capture.</summary>
-    private void UpdateWallpaperBackdrop()
+    /// <summary>The blurred piece of the picture behind the island, made once per change. No screen capture.</summary>
+    private void UpdateBackdrop(WallpaperImage? image)
     {
         var settings = _viewModel.Settings;
-        if (settings.Backdrop == BackdropMode.Live && !Opaque)
+        if (settings.Source == BackgroundSource.Live && !Opaque)
         {
             return; // the live backdrop supplies the picture
         }
 
-        if (settings.Backdrop != BackdropMode.Wallpaper || Opaque || _wallpaper is null || _source is null
-            || !NativeMethods.GetWindowRect(_source.Handle, out var rect))
+        if (Opaque || image is null || _source is null || !NativeMethods.GetWindowRect(_source.Handle, out var rect))
         {
             View.SetBackdrop(null);
-            return;
-        }
-
-        var monitor = CurrentMonitor(Monitors.All());
-        if (monitor is null)
-        {
             return;
         }
 
         var width = rect.Right - rect.Left;
         var height = rect.Bottom - rect.Top;
         var (outputWidth, outputHeight) = BackdropBlur.OutputSize(width, height);
-        var pixels = BackdropBlur.FromWallpaper(
-            _wallpaper.Pixels, _wallpaper.Width, _wallpaper.Height,
-            monitor.Bounds.Width, monitor.Bounds.Height,
-            rect.Left - monitor.Bounds.Left, rect.Top - monitor.Bounds.Top, width, height,
-            outputWidth, outputHeight, settings.Blur);
+        int[] pixels;
+        if (settings.Source == BackgroundSource.Wallpaper)
+        {
+            // The wallpaper is aligned with the screen, so the island shows what is really behind it.
+            var monitor = CurrentMonitor(Monitors.All());
+            if (monitor is null)
+            {
+                return;
+            }
+
+            pixels = BackdropBlur.FromWallpaper(
+                image.Pixels, image.Width, image.Height, monitor.Bounds.Width, monitor.Bounds.Height,
+                rect.Left - monitor.Bounds.Left, rect.Top - monitor.Bounds.Top, width, height,
+                outputWidth, outputHeight, settings.Blur);
+        }
+        else
+        {
+            // Pictures, scenes and colours fill the window, so every shape shows the same picture.
+            pixels = BackdropBlur.FromWallpaper(
+                image.Pixels, image.Width, image.Height, width, height, 0, 0, width, height,
+                outputWidth, outputHeight, settings.Blur);
+        }
+
         var bitmap = BitmapSource.Create(
             outputWidth, outputHeight, 96, 96, PixelFormats.Bgra32, null, pixels, outputWidth * 4);
         bitmap.Freeze();
         View.SetBackdrop(bitmap);
+    }
+
+    // ---- choosing a picture: preview first, then apply ----
+
+    private async void ChooseImage()
+    {
+        _dialogOpen = true;
+        string? chosen = null;
+        try
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Pilih gambar latar",
+                Filter = "Gambar|*.jpg;*.jpeg;*.png;*.webp;*.bmp|Semua berkas|*.*",
+                CheckFileExists = true,
+            };
+            if (dialog.ShowDialog(this) == true)
+            {
+                chosen = dialog.FileName;
+            }
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var settingsPage = View.SettingsPage;
+        settingsPage.ApplyImageButton.IsEnabled = false;
+        settingsPage.ImageInfo.Text = Path.GetFileName(chosen);
+        settingsPage.ImageNote.Text = "Memuat…";
+        WallpaperImage? image = null;
+        try
+        {
+            image = await Task.Run(() => Wallpaper.LoadFile(chosen, ImageKey(chosen)));
+        }
+        catch (Exception e)
+        {
+            _log.Error("Preview image failed", e);
+        }
+
+        if (image is null)
+        {
+            _pending = null;
+            settingsPage.ImageNote.Text = "Gambar tidak dapat dibaca. Coba JPG, PNG, atau WEBP lain.";
+            _log.Info("Chosen image could not be read");
+            return;
+        }
+
+        _pending = (chosen, image);
+        View.SetImagePreview(Wallpaper.ToBitmap(image));
+        settingsPage.ImageNote.Text = "Pratinjau. Tekan Terapkan untuk memakainya.";
+        settingsPage.ApplyImageButton.IsEnabled = true;
+        _log.Info("Image chosen for preview");
+    }
+
+    private void ApplyImage()
+    {
+        if (_pending is not { } pending)
+        {
+            return;
+        }
+
+        _custom = pending.Image;
+        _failedImage = null;
+        _viewModel.Settings.ImagePath = pending.Path;
+        _viewModel.Settings.Source = BackgroundSource.Image;
+        View.SettingsPage.ApplyImageButton.IsEnabled = false;
+        View.SettingsPage.ImageNote.Text = "Diterapkan.";
+        _pending = null;
+        _log.Info("Background image applied");
     }
 
     private void OnEnvironmentChanged()
@@ -570,7 +765,7 @@ public partial class IslandWindow : Window
             monitor.Dpi, _viewModel.Settings.Position);
         NativeMethods.SetWindowPos(_source.Handle, NativeMethods.HwndTopMost,
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
-        UpdateWallpaperBackdrop();
+        UpdateBackdrop(CurrentBackground());
     }
 
     private void UpdateDisplayButtons(int monitorCount)
@@ -596,7 +791,7 @@ public partial class IslandWindow : Window
 
     private void OnGlobalMouseDown(int x, int y)
     {
-        if (!IsVisible)
+        if (!IsVisible || _dialogOpen)
         {
             return;
         }
