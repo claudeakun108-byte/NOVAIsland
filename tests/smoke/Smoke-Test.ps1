@@ -121,6 +121,9 @@ try {
     $hue = Last-Wallpaper-Hue
     Check "adaptive theme reads the orange wallpaper (hue $hue)" ($hue -ge 15 -and $hue -le 40)
     Shot '1-compact'
+    $used = Measure-Cpu 20
+    Write-Host ("idle CPU (compact, wallpaper backdrop): {0:N0} ms over 20 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+    Check 'idle CPU below 1% of one core' ($used -lt 200)
 
     Click 'CompactButton'
     Check 'click expands' ((Count-Log 'Island expanded') -eq 1)
@@ -195,15 +198,8 @@ try {
     Click-Outside
     Start-Sleep -Seconds 3
 
-    $used = Measure-Cpu 20
-    Write-Host ("idle CPU (compact, wallpaper backdrop): {0:N0} ms over 20 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
-    Check 'idle CPU below 1% of one core' ($used -lt 200)
-
     # Music keeps playing in the pill while collapsed.
-    Click 'CompactButton'
-    Click 'NavMusic'
-    Click 'PreviewMusicButton'
-    Click-Outside
+    # The music preview started earlier is still running; the pill shows it.
     Shot '14-compact-music'
     $used = Measure-Cpu 15
     Write-Host ("compact with music playing: {0:N0} ms over 15 s" -f $used)
@@ -212,6 +208,7 @@ try {
     $used = Measure-Cpu 10
     Write-Host ("open panel: {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
     Click 'NavSettings'
+    Click 'TabGeneral'
     Click 'QuitButton'
     Check 'quit button closes the app' ($script:app.WaitForExit(10000))
 

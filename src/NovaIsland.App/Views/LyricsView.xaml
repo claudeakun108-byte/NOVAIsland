@@ -8,7 +8,6 @@
         <BooleanToVisibilityConverter x:Key="Show" />
     </UserControl.Resources>
     <Grid>
-        <Rectangle Fill="{DynamicResource Music.Wash}" IsHitTestVisible="False" Height="312" VerticalAlignment="Top" />
         <Grid Margin="16,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="60" />

@@ -150,6 +150,7 @@ public partial class IslandView : UserControl
             ApplyShape(1);
         }
 
+        MediaWash.Visibility = state is IslandState.Music or IslandState.Lyrics ? Visibility.Visible : Visibility.Collapsed;
         UpdateChrome(previous, state, animate, motion);
 
         if (previous != state)

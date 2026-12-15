@@ -56,6 +56,7 @@
 
         <controls:GlassSurface x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,8,0,0">
             <Grid>
+                <Rectangle x:Name="MediaWash" Fill="{DynamicResource Music.Wash}" Visibility="Collapsed" IsHitTestVisible="False" />
                 <Rectangle x:Name="HoverLight" Fill="White" Opacity="0" IsHitTestVisible="False" />
                 <views:CompactView x:Name="Compact" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:HomeView x:Name="Home" VerticalAlignment="Top" HorizontalAlignment="Center" />
