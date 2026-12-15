@@ -48,7 +48,7 @@ public static class IslandGeometry
         IslandState.Lyrics => new(expandedWidth, 288, 34),
         IslandState.Prayer => new(expandedWidth, 262, 34),
         IslandState.System => new(expandedWidth, 252, 34),
-        IslandState.Settings => new(expandedWidth, 476, 34),
+        IslandState.Settings => new(expandedWidth, 440, 34),
         IslandState.Notification => new(360, 60, 30),
         _ => throw new ArgumentOutOfRangeException(nameof(state)),
     };

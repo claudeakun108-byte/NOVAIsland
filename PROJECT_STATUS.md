@@ -67,3 +67,15 @@ Done and verified on CI (windows-latest): build 0 warnings/errors, 30/30 unit te
 - Theme engine (Core: Rgb, PaletteExtractor, ThemeBuilder; App: ThemeEngine, Wallpaper), motion profile with reduced motion.
 
 Not verified on a real device: animation smoothness, hover feel, multi-monitor, 125/150% scaling, fullscreen hide, sleep/resume, live-backdrop appearance, Windows light theme (not supported yet; dark glass only).
+
+## Stage 1A.3 — Poni-style minimalist glass + background customisation
+
+Verified on CI: build 0 errors, 32/32 unit tests, smoke test (adaptive wallpaper, preset/accent/position saved, restart persistence, reset, custom image loaded, broken image falls back, live backdrop on/off, previews render).
+
+- Lighter glass: the background picture stays visible; an automatic scrim keeps white text readable on bright pictures (unit-tested contrast >= 4.0 on every preset and brightness).
+- Compact: idle pill = logo, time, chevron; music pill = artwork, title, artist, prev/play/next, equalizer.
+- Expanded: header with NOVA, navigation (Beranda, Musik, Salat, Sistem, Setelan) and close; smaller panels.
+- Background sources: Windows wallpaper, own image (JPG/PNG/WEBP if the codec exists; preview before Apply; unreadable file falls back to wallpaper), solid colour, presets Dark/Light/Aurora/Sunset/Ocean/Rose (drawn scenes), live window blur. Blur, glass transparency, overlay, accent (auto or colour) and reset in "Latar & Tema".
+- Images decoded once at 480 px and cached (wallpaper, chosen image, scenes), re-read only when the file changes.
+
+Not done / unverified: dark-text mode for light backgrounds (Light preset still uses white text with a stronger scrim), WEBP depends on the Windows codec, file picker not driven by the automated test (image set through settings file instead), real-device smoothness and DPI.
