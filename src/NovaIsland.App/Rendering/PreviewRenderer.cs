@@ -11,6 +11,7 @@ using NovaIsland.Core.Island;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
 using NovaIsland.Core.Theming;
+using ThemeMode = NovaIsland.Core.Theming.ThemeMode;
 
 namespace NovaIsland.App.Rendering;
 

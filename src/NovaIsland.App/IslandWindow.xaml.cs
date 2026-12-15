@@ -432,7 +432,7 @@ public partial class IslandWindow : Window
         var theme = settings.ResolveTheme(_wallpaper?.Dominant);
         View.ApplyTheme(theme);
         var description = $"{theme.Accent.Hex} ({settings.ThemeMode}"
-            + (settings.ThemeMode == ThemeMode.Preset ? $" {settings.Preset})" : ")");
+            + (settings.ThemeMode == NovaIsland.Core.Theming.ThemeMode.Preset ? $" {settings.Preset})" : ")");
         if (description != _loggedTheme)
         {
             _loggedTheme = description;
