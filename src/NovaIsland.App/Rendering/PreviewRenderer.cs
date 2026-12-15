@@ -60,7 +60,7 @@ internal static class PreviewRenderer
         Sheet(directory, "settings", 2, 540,
         [
             new("Latar & Tema: wallpaper", IslandState.Settings, null, 1),
-            new("Latar & Tema: gambar sendiri", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Image; Custom = true; }, 2),
+            new("Latar & Tema: gambar sendiri", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Image; }, 2),
             new("Latar & Tema: preset", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Preset; v.Settings.Preset = "Sunset"; }),
             new("Latar & Tema: warna solid", IslandState.Settings, v => { v.Settings.Source = BackgroundSource.Color; v.Settings.BackgroundColor = "#3B6FD6"; }),
             new("Kaca", IslandState.Settings, v => SelectTab(v, "TabGlass")),
@@ -77,11 +77,9 @@ internal static class PreviewRenderer
         themes.Add(new("Wallpaper Windows (biru)", IslandState.Home, null, 0, 330));
         themes.Add(new("Wallpaper Windows (hangat)", IslandState.Home, null, 1, 330));
         themes.Add(new("Wallpaper Windows (hijau)", IslandState.Home, null, 2, 330));
-        themes.Add(new("Gambar sendiri", IslandState.Home, v => { v.Settings.Source = BackgroundSource.Image; Custom = true; }, 0, 330));
+        themes.Add(new("Gambar sendiri", IslandState.Home, v => { v.Settings.Source = BackgroundSource.Image; }, 0, 330));
         Sheet(directory, "themes", 2, 330, themes);
     }
-
-    [ThreadStatic] private static bool Custom;
 
     private static readonly DateTime Now = new(2026, 12, 14, 17, 27, 45);
 
@@ -184,7 +182,6 @@ internal static class PreviewRenderer
             picture = new WallpaperImage("w", pixels, w, h, PaletteExtractor.Dominant(pixels), PaletteExtractor.Brightness(pixels));
         }
 
-        Custom = false;
         var theme = settings.ResolveTheme(picture.Info);
         var view = new IslandView();
         view.Attach(viewModel, () => MotionProfile.Still);

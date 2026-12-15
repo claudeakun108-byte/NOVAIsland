@@ -37,7 +37,7 @@ public partial class IslandView : UserControl
     public IslandView()
     {
         InitializeComponent();
-        _theme = new AppSettings().ResolveTheme(null);
+        _theme = new AppSettings().ResolveTheme(BackdropInfo.Unknown);
         foreach (var preset in ThemeBuilder.Presets)
         {
             SetPictureResource("Scene." + preset.Name, Scenes.Get(preset.Name));
