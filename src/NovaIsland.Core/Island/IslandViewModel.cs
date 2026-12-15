@@ -28,9 +28,24 @@ public sealed class IslandViewModel : ObservableObject
         ShowMusicCommand = new RelayCommand(() => State = IslandState.Music);
         ShowLyricsCommand = new RelayCommand(() => State = IslandState.Lyrics);
         ShowPrayerCommand = new RelayCommand(() => State = IslandState.Prayer);
+        ShowSystemCommand = new RelayCommand(() => State = IslandState.System);
         ShowSettingsCommand = new RelayCommand(() => State = IslandState.Settings);
         BackCommand = new RelayCommand(
             () => State = State == IslandState.Lyrics ? IslandState.Music : IslandState.Home);
+        Music.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MusicViewModel.IsPreview))
+            {
+                Raise(nameof(Activity));
+            }
+        };
+        Prayer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PrayerViewModel.IsPreview))
+            {
+                Raise(nameof(Activity));
+            }
+        };
     }
 
     public AppSettings Settings { get; }
@@ -51,9 +66,17 @@ public sealed class IslandViewModel : ObservableObject
 
     public RelayCommand ShowPrayerCommand { get; }
 
+    public RelayCommand ShowSystemCommand { get; }
+
     public RelayCommand ShowSettingsCommand { get; }
 
     public RelayCommand BackCommand { get; }
+
+    /// <summary>Media takes the pill over a prayer reminder.</summary>
+    public CompactActivity Activity => Music.IsPreview ? CompactActivity.Music
+        : Prayer.IsPreview ? CompactActivity.Prayer : CompactActivity.Idle;
+
+    public IslandShape Shape => IslandGeometry.For(State, Activity, Settings.CompactScale, Settings.ExpandedWidth);
 
     /// <summary>Raises PropertyChanged only on a real change, so repeated requests never restart an animation.</summary>
     public IslandState State

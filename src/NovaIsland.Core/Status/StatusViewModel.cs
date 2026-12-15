@@ -30,6 +30,9 @@ public sealed class StatusViewModel : ObservableObject
     /// <summary>0..1, used to draw the battery level.</summary>
     public double BatteryLevel => (BatteryPercent ?? (PluggedIn == true ? 100 : 0)) / 100.0;
 
+    /// <summary>Worth showing on the idle pill.</summary>
+    public bool IsBatteryLow => BatteryPercent is <= 20 && PluggedIn != true;
+
     public bool IsOnline
     {
         get => _isOnline;
@@ -56,6 +59,7 @@ public sealed class StatusViewModel : ObservableObject
         PluggedIn = pluggedIn;
         Raise(nameof(BatteryText));
         Raise(nameof(BatteryLevel));
+        Raise(nameof(IsBatteryLow));
     }
 
     public void UpdateNetwork(bool online)

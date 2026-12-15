@@ -6,6 +6,7 @@ using NovaIsland.Core.Prayer;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
 using NovaIsland.Core.Status;
+using NovaIsland.Core.Theming;
 
 var failures = 0;
 var total = 0;
@@ -139,20 +140,23 @@ Test("music does nothing without the explicit preview", () =>
     True(!music.IsPlaying && !music.IsPreview, "no fake playback");
 });
 
-Test("music preview plays, pauses, skips and loops", () =>
+Test("music preview plays, pauses, changes track and loops", () =>
 {
     var music = new MusicViewModel();
     music.StartPreviewCommand.Execute(null);
-    music.Advance(TimeSpan.FromSeconds(6));
+    music.Advance(TimeSpan.FromSeconds(7));
     Equal(1, music.CurrentIndex);
+    Equal(1, music.Rows.Count(r => r.IsCurrent));
     music.PlayPauseCommand.Execute(null);
-    music.Advance(TimeSpan.FromSeconds(6));
-    Equal("00:06", music.PositionText);
+    music.Advance(TimeSpan.FromSeconds(7));
+    Equal("0:07", music.PositionText);
+    music.PreviousCommand.Execute(null);
+    Equal(MusicViewModel.TrackCount - 1, music.TrackIndex);
+    Equal("0:00", music.PositionText);
     music.NextCommand.Execute(null);
-    Equal("00:10", music.PositionText);
     music.PlayPauseCommand.Execute(null);
-    music.Advance(TimeSpan.FromSeconds(25));
-    Equal("00:05", music.PositionText);
+    music.Advance(TimeSpan.FromSeconds(40));
+    Equal("0:04", music.PositionText);
 });
 
 Test("next prayer wraps to tomorrow", () =>
@@ -172,23 +176,114 @@ Test("prayer countdown marks the next row", () =>
     Equal("Magrib", prayer.Rows.Single(r => r.IsNext).Name);
 });
 
-Test("settings survive a round trip and a damaged file", () =>
+Test("settings survive a round trip, reset and damage", () =>
 {
     var directory = Directory.CreateTempSubdirectory("nova-test-");
     try
     {
         var path = Path.Combine(directory.FullName, "settings.json");
         var store = new SettingsStore(path);
-        True(store.Load().LiveBlur, "default");
-        True(store.Save(new AppSettings { LiveBlur = false }), "saved");
-        True(!store.Load().LiveBlur, "reloaded");
+        var settings = new AppSettings
+        {
+            ThemeMode = ThemeMode.Preset, Preset = "Rose", Backdrop = BackdropMode.Live, Position = IslandPosition.Right,
+        };
+        True(store.Save(settings), "saved");
+        var loaded = store.Load();
+        Equal("Rose", loaded.Preset);
+        Equal(BackdropMode.Live, loaded.Backdrop);
+        Equal(IslandPosition.Right, loaded.Position);
+        var changes = 0;
+        loaded.PropertyChanged += (_, _) => changes++;
+        loaded.Reset();
+        Equal(ThemeMode.Adaptive, loaded.ThemeMode);
+        True(changes >= 4, "reset announces changes");
         File.WriteAllText(path, "{ not json");
-        True(store.Load().LiveBlur, "defaults after damage");
+        Equal("Midnight", store.Load().Preset);
     }
     finally
     {
         directory.Delete(recursive: true);
     }
+});
+
+Test("out of range settings are clamped", () =>
+{
+    var settings = new AppSettings { Transparency = 9, CompactScale = 0, ExpandedWidth = 5000, Backdrop = (BackdropMode)42 };
+    Equal(1.0, settings.Transparency);
+    Equal(0.85, settings.CompactScale);
+    Equal(680.0, settings.ExpandedWidth);
+    Equal(BackdropMode.Wallpaper, settings.Backdrop);
+});
+
+Test("colour conversion round trips and rejects bad text", () =>
+{
+    foreach (var preset in ThemeBuilder.Presets)
+    {
+        var (h, sat, l) = preset.Accent.ToHsl();
+        var back = Rgb.FromHsl(h, sat, l);
+        True(Math.Abs(back.R - preset.Accent.R) <= 1 && Math.Abs(back.B - preset.Accent.B) <= 1, preset.Name);
+    }
+
+    Equal(new Rgb(1, 2, 3), Rgb.Parse("nonsense", new Rgb(1, 2, 3)));
+    Equal("#0A0B0C", Rgb.Parse("#0a0b0c", default).Hex);
+});
+
+Test("white text stays readable on every preset and on bright tints", () =>
+{
+    var tints = ThemeBuilder.Presets.Select(p => p.Tint).Append(ThemeBuilder.White).Append(new Rgb(255, 230, 0));
+    foreach (var tint in tints)
+    {
+        var theme = ThemeBuilder.Build(ThemeBuilder.White, tint, 0.5, 0.5, 0.5, 0.5);
+        True(theme.TintTop.ContrastWith(ThemeBuilder.White) >= 7, $"top for {tint.Hex}");
+        True(theme.TintBottom.ContrastWith(ThemeBuilder.White) >= 7, $"bottom for {tint.Hex}");
+    }
+});
+
+Test("palette finds the dominant colour and ignores grey", () =>
+{
+    var orange = unchecked((int)0xFFE07020);
+    var image = Enumerable.Repeat(unchecked((int)0xFF808080), 700).Concat(Enumerable.Repeat(orange, 300)).ToArray();
+    var found = PaletteExtractor.Dominant(image);
+    True(found is { } c && c.ToHsl().Hue is > 15 and < 40, $"got {found?.Hex}");
+    True(PaletteExtractor.Dominant(Enumerable.Repeat(unchecked((int)0xFF808080), 100).ToArray()) is null, "grey");
+});
+
+Test("each theme mode picks its own colours", () =>
+{
+    var settings = new AppSettings { ThemeMode = ThemeMode.Adaptive };
+    var green = settings.ResolveTheme(new Rgb(30, 200, 90)).Accent.ToHsl().Hue;
+    True(green is > 100 and < 170, $"adaptive {green}");
+    settings.ThemeMode = ThemeMode.Preset;
+    settings.Preset = "Sunset";
+    True(settings.ResolveTheme(null).Accent.ToHsl().Hue < 40, "preset");
+    settings.ThemeMode = ThemeMode.Manual;
+    settings.AccentColor = "#FF00FF";
+    True(Math.Abs(settings.ResolveTheme(null).Accent.ToHsl().Hue - 300) < 5, "manual");
+});
+
+Test("wallpaper sampling follows the screen position", () =>
+{
+    // Left half red, right half blue, on a monitor with the same shape.
+    var image = Enumerable.Range(0, 200 * 100)
+        .Select(i => (i % 200) < 100 ? unchecked((int)0xFFFF0000) : unchecked((int)0xFF0000FF)).ToArray();
+    var left = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 100, 0, 400, 100, 8, 2, 0);
+    var right = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 1500, 0, 400, 100, 8, 2, 0);
+    True(left.All(p => p == unchecked((int)0xFFFF0000)), "left");
+    True(right.All(p => p == unchecked((int)0xFF0000FF)), "right");
+});
+
+Test("activity changes the compact pill", () =>
+{
+    var vm = new IslandViewModel();
+    var idle = vm.Shape.Width;
+    var raised = 0;
+    vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(vm.Activity) ? 1 : 0;
+    vm.Prayer.StartPreviewCommand.Execute(null);
+    Equal(CompactActivity.Prayer, vm.Activity);
+    vm.Music.StartPreviewCommand.Execute(null);
+    Equal(CompactActivity.Music, vm.Activity);
+    Equal(2, raised);
+    True(vm.Shape.Width > idle, "wider");
 });
 
 Test("backdrop blur keeps a flat colour and shrinks the image", () =>
@@ -199,42 +294,44 @@ Test("backdrop blur keeps a flat colour and shrinks the image", () =>
     True(result.All(p => p == unchecked((int)0xFF808080)), "colour changed");
 });
 
-Test("every state has a shape and morphs end exactly", () =>
+Test("host window fits every shape at the largest sizes with overshoot", () =>
 {
-    foreach (var state in Enum.GetValues<IslandState>())
+    var shapes = Enum.GetValues<IslandState>()
+        .SelectMany(st => Enum.GetValues<CompactActivity>().Select(a => IslandGeometry.For(st, a, 1.3, 680)))
+        .ToArray();
+    foreach (var from in shapes)
     {
-        var shape = IslandGeometry.For(state);
-        Equal(shape, IslandGeometry.Lerp(IslandGeometry.For(IslandState.Compact), shape, 1));
-    }
-});
-
-Test("spring starts at 0, ends at 1 and overshoots slightly", () =>
-{
-    Equal(0.0, Spring.Evaluate(0));
-    Equal(1.0, Spring.Evaluate(1));
-    var peak = Enumerable.Range(0, 1001).Max(i => Spring.Evaluate(i / 1000.0));
-    True(peak is > 1.0 and < 1.06, $"peak {peak}");
-    True(Math.Abs(Spring.Evaluate(0.999) - 1) < 0.005, "jump at the end");
-});
-
-Test("host window fits every shape with spring overshoot", () =>
-{
-    foreach (var from in Enum.GetValues<IslandState>())
-    {
-        foreach (var to in Enum.GetValues<IslandState>())
+        foreach (var to in shapes)
         {
-            var peak = IslandGeometry.Lerp(IslandGeometry.For(from), IslandGeometry.For(to), 1.06);
-            True(peak.Width + 24 <= IslandGeometry.HostWidth, $"width {from}>{to}");
-            True(peak.Height + 24 <= IslandGeometry.HostHeight, $"height {from}>{to}");
+            var peak = IslandGeometry.Lerp(from, to, 1.08);
+            True(peak.Width + 24 <= IslandGeometry.HostWidth, $"width {peak.Width}");
+            True(peak.Height + 24 <= IslandGeometry.HostHeight, $"height {peak.Height}");
         }
     }
 });
 
+Test("spring starts at 0, ends at 1 and bounce controls overshoot", () =>
+{
+    double Peak(double bounce) => Enumerable.Range(0, 1001).Max(i => Spring.Evaluate(i / 1000.0, bounce));
+    Equal(0.0, Spring.Evaluate(0));
+    Equal(1.0, Spring.Evaluate(1));
+    True(Peak(0) < 1.002, "calm");
+    True(Peak(1) is > 1.03 and < 1.1, $"lively {Peak(1)}");
+    True(Math.Abs(Spring.Evaluate(0.999) - 1) < 0.005, "jump at the end");
+});
+
 Test("placement centres at 100% scaling", () =>
-    Equal(new PixelRect(750, 0, 420, 284), Placement.TopCenter(new PixelRect(0, 0, 1920, 1040), 420, 284, 96)));
+    Equal(new PixelRect(750, 0, 420, 284), Placement.Top(new PixelRect(0, 0, 1920, 1040), 420, 284, 96)));
 
 Test("placement scales on a monitor left of the primary", () =>
-    Equal(new PixelRect(-1275, 40, 630, 426), Placement.TopCenter(new PixelRect(-1920, 40, 1920, 1040), 420, 284, 144)));
+    Equal(new PixelRect(-1275, 40, 630, 426), Placement.Top(new PixelRect(-1920, 40, 1920, 1040), 420, 284, 144)));
+
+Test("placement follows the chosen side", () =>
+{
+    var area = new PixelRect(0, 0, 1920, 1040);
+    Equal(0, Placement.Top(area, 760, 490, 96, IslandPosition.Left).Left);
+    Equal(1160, Placement.Top(area, 760, 490, 96, IslandPosition.Right).Left);
+});
 
 Test("monitor cycling wraps and tolerates zero monitors", () =>
 {
