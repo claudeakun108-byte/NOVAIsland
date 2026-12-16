@@ -56,6 +56,22 @@ function Click([string]$id) {
     $r = $element.Current.BoundingRectangle
     Click-At ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2))
 }
+function Set-Slider([string]$id, [double]$value) {
+    $element = Find-Element $id
+    if ($null -eq $element) { Check "slider '$id' is on screen" $false; return }
+    $element.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($value)
+    Start-Sleep -Milliseconds 900
+}
+function Top-Of([string]$id) {
+    $element = Find-Element $id
+    if ($null -eq $element) { return -9999 }
+    [int]$element.Current.BoundingRectangle.Y
+}
+function Left-Of([string]$id) {
+    $element = Find-Element $id
+    if ($null -eq $element) { return -9999 }
+    [int]$element.Current.BoundingRectangle.X
+}
 function Press([byte[]]$keys) {
     foreach ($k in $keys) { [Nova.Win32]::keybd_event($k, 0, 0, [IntPtr]::Zero) }
     Start-Sleep -Milliseconds 80
@@ -187,19 +203,51 @@ try {
     Click 'PositionRight'
     Shot '13-layout-right'
     Check 'position and motion saved' ((Saved) -match '"Position": "Right"' -and (Get-Content $settings -Raw) -match '"ReducedMotion": true')
-    Click 'PositionCenter'
+    Click 'PositionIntegrated'
+    Check 'integrated position saved' ((Saved) -match '"Position": "Integrated"')
 
     Click-Outside
     Check 'outside click collapses' ((Count-Log 'Island collapsed') -eq 1)
 
+    # Top-bezel integration: the pill touches the top edge of the screen.
+    $integratedTop = Top-Of 'CompactButton'
+    Check 'integrated pill touches the top edge' ($integratedTop -ge 0 -and $integratedTop -le 2)
+    Shot '14-compact-integrated'
+
+    # Vertical offset moves it down by the chosen distance.
+    Click 'CompactButton'
+    Click 'TabLayout'
+    Set-Slider 'VerticalOffsetSlider' 24
+    Click-Outside
+    $offsetTop = Top-Of 'CompactButton'
+    Check 'vertical offset moves the pill down' ($offsetTop -ge 22 -and $offsetTop -le 26)
+    Check 'vertical offset saved' ((Saved) -match '"VerticalOffset": 24')
+    Shot '15-compact-vertical-offset'
+
+    # Custom position with a horizontal shift.
+    Click 'CompactButton'
+    Click 'TabLayout'
+    $before = Left-Of 'CompactButton'
+    Click 'PositionCustom'
+    Set-Slider 'HorizontalOffsetSlider' 200
+    Click-Outside
+    $after = Left-Of 'CompactButton'
+    Check 'custom offset shifts the pill sideways' (($after - $before) -ge 190 -and ($after - $before) -le 210)
+    Click 'CompactButton'
+    Click 'TabLayout'
+    Click 'PositionIntegrated'
+    Set-Slider 'VerticalOffsetSlider' 0
+    Click-Outside
+    Check 'outside click collapses again' ((Count-Log 'Island collapsed') -eq 4)
+
     Click 'CompactButton'
     Click 'CloseButton'
-    Check 'close button collapses' ((Count-Log 'Island collapsed') -eq 2)
+    Check 'close button collapses' ((Count-Log 'Island collapsed') -eq 5)
 
     Press @(0x11, 0x12, 0x4E)   # Ctrl+Alt+N
     Check 'hotkey opens' ((Count-Log 'Opened with the keyboard') -eq 1)
     Press @(0x1B)               # Escape
-    Check 'Escape closes' ((Count-Log 'Island collapsed') -eq 3)
+    Check 'Escape closes' ((Count-Log 'Island collapsed') -eq 6)
     $ex = [Nova.Win32]::GetWindowLongPtrW($h, -20).ToInt64()
     Check 'no longer activatable after closing' (($ex -band 0x08000000) -ne 0)
 

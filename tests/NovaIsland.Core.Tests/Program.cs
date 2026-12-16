@@ -358,6 +358,43 @@ Test("placement centres at 100% scaling", () =>
 Test("placement scales on a monitor left of the primary", () =>
     Equal(new PixelRect(-1275, 40, 630, 426), Placement.Top(new PixelRect(-1920, 40, 1920, 1040), 420, 284, 144)));
 
+Test("integrated position attaches to the edge and offsets move it", () =>
+{
+    Equal(0.0, Placement.TopInset(IslandPosition.Integrated, 0));
+    Equal(20.0, Placement.TopInset(IslandPosition.Integrated, 20));
+    Equal(8.0, Placement.TopInset(IslandPosition.Center, 0));
+    Equal(32.0, Placement.TopInset(IslandPosition.Right, 24));
+    True(Placement.IsAttached(IslandPosition.Integrated, 0), "attached");
+    True(!Placement.IsAttached(IslandPosition.Integrated, 12), "floating once raised");
+    True(!Placement.IsAttached(IslandPosition.Center, 0), "centre floats");
+});
+
+Test("custom offset scales with DPI and stays on the monitor", () =>
+{
+    var area = new PixelRect(0, 0, 1920, 1040);
+    Equal(960 - 380 + 200, Placement.Top(area, 760, 548, 96, IslandPosition.Custom, 200).Left);
+    var scaled = Placement.Top(new PixelRect(0, 0, 2880, 1560), 760, 548, 144, IslandPosition.Custom, 200);
+    Equal(1440 - 570 + 300, scaled.Left);
+    Equal(0, Placement.Top(area, 760, 548, 96, IslandPosition.Custom, -400 - 5000).Left);
+    Equal(1920 - 760, Placement.Top(area, 760, 548, 96, IslandPosition.Custom, 5000).Left);
+});
+
+Test("a monitor smaller than the host window still gets a window inside it", () =>
+{
+    var tiny = new PixelRect(-700, 0, 700, 400);
+    var bounds = Placement.Top(tiny, 760, 548, 96);
+    True(bounds.Left >= -700 && bounds.Left + bounds.Width <= 0 && bounds.Height <= 400, $"{bounds}");
+});
+
+Test("offsets and positions are clamped and saved", () =>
+{
+    var settings = new AppSettings { VerticalOffset = 500, HorizontalOffset = -9999, Position = (IslandPosition)99 };
+    Equal(48.0, settings.VerticalOffset);
+    Equal(-400.0, settings.HorizontalOffset);
+    Equal(IslandPosition.Integrated, settings.Position);
+    Equal(IslandPosition.Integrated, new AppSettings().Position);
+});
+
 Test("placement follows the chosen side", () =>
 {
     var area = new PixelRect(0, 0, 1920, 1040);

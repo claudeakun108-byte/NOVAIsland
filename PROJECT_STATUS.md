@@ -79,3 +79,11 @@ Verified on CI: build 0 errors, 32/32 unit tests, smoke test (adaptive wallpaper
 - Images decoded once at 480 px and cached (wallpaper, chosen image, scenes), re-read only when the file changes.
 
 Not done / unverified: dark-text mode for light backgrounds (Light preset still uses white text with a stronger scrim), WEBP depends on the Windows codec, file picker not driven by the automated test (image set through settings file instead), real-device smoothness and DPI.
+
+## Tahap 1A.4 — Bagian A: integrasi bezel atas (posisi dinamis)
+
+- Posisi baru: **Menyatu** (default, menempel ke tepi atas layar, sudut atas rata), Tengah, Kiri, Kanan, Kustom (geser horizontal).
+- "Jarak dari atas" 0–48 px (logis, ikut DPI) dan "Geser horizontal" (khusus Kustom) disimpan di pengaturan.
+- Posisi dihitung dari area kerja monitor + DPI per monitor, dibatasi agar tidak keluar layar; dihitung ulang setelah tidur/bangun, perubahan resolusi/skala, dan pindah monitor.
+- Diuji: unit test Core (36), smoke test CI (posisi tepi atas, offset vertikal, offset horizontal). Belum diuji di perangkat nyata: multi-monitor, skala 125/150%, tidur/bangun.
+- Bagian B (deteksi musik otomatis + lirik) belum dikerjakan.

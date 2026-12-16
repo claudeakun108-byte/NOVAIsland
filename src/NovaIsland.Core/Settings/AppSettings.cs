@@ -7,9 +7,18 @@ namespace NovaIsland.Core.Settings;
 
 public enum IslandPosition
 {
-    Left,
+    /// <summary>Top centre, attached to the top edge like part of the bezel.</summary>
+    Integrated,
+
+    /// <summary>Top centre, floating a little below the edge.</summary>
     Center,
+
+    Left,
+
     Right,
+
+    /// <summary>Top centre moved sideways by <see cref="AppSettings.HorizontalOffset"/>.</summary>
+    Custom,
 }
 
 public sealed class AppSettings : ObservableObject
@@ -30,7 +39,9 @@ public sealed class AppSettings : ObservableObject
     private bool _reducedMotion;
     private double _compactScale = 1;
     private double _expandedWidth = 620;
-    private IslandPosition _position = IslandPosition.Center;
+    private IslandPosition _position = IslandPosition.Integrated;
+    private double _verticalOffset;
+    private double _horizontalOffset;
     private string? _monitor;
     private bool _hideInFullScreen = true;
     private bool _notifications = true;
@@ -71,6 +82,12 @@ public sealed class AppSettings : ObservableObject
     public double ExpandedWidth { get => _expandedWidth; set => Set(ref _expandedWidth, Math.Clamp(value, 580, 700)); }
 
     public IslandPosition Position { get => _position; set => Set(ref _position, Known(value)); }
+
+    /// <summary>Distance from the top edge, in device-independent pixels (0-48).</summary>
+    public double VerticalOffset { get => _verticalOffset; set => Set(ref _verticalOffset, Math.Clamp(double.IsNaN(value) ? 0 : value, 0, 48)); }
+
+    /// <summary>Sideways shift from the centre for the Custom position (-400 to 400).</summary>
+    public double HorizontalOffset { get => _horizontalOffset; set => Set(ref _horizontalOffset, Math.Clamp(double.IsNaN(value) ? 0 : value, -400, 400)); }
 
     public string? Monitor { get => _monitor; set => Set(ref _monitor, value); }
 

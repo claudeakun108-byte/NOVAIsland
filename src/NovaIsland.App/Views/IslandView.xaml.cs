@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using NovaIsland.App.Animations;
 using NovaIsland.App.Theming;
+using NovaIsland.App.Controls;
 using NovaIsland.Core.Island;
 using NovaIsland.Core.Music;
 using NovaIsland.Core.Settings;
@@ -31,6 +32,7 @@ public partial class IslandView : UserControl
     private IslandViewModel? _viewModel;
     private Func<MotionProfile> _motion = () => MotionProfile.Still;
     private Theme _theme;
+    private double _topInset = IslandGeometry.TopMargin;
     private bool _hovering;
     private bool _pressed;
 
@@ -84,7 +86,7 @@ public partial class IslandView : UserControl
                 HorizontalAlignment.Right => IslandGeometry.HostWidth - EdgeMargin - _current.Width,
                 _ => (IslandGeometry.HostWidth - _current.Width) / 2,
             };
-            return new(left, IslandGeometry.TopMargin, _current.Width, _current.Height);
+            return new(left, _topInset, _current.Width, _current.Height);
         }
     }
 
@@ -126,8 +128,11 @@ public partial class IslandView : UserControl
         Resources[key] = brush;
     }
 
-    public void SetPosition(IslandPosition position)
+    /// <summary>Places the island inside the host window: side, and the gap to the top edge.</summary>
+    public void SetPosition(IslandPosition position, double verticalOffset)
     {
+        _topInset = Placement.TopInset(position, verticalOffset);
+        Island.IsAttached = Placement.IsAttached(position, verticalOffset);
         Island.HorizontalAlignment = position switch
         {
             IslandPosition.Left => HorizontalAlignment.Left,
@@ -135,7 +140,7 @@ public partial class IslandView : UserControl
             _ => HorizontalAlignment.Center,
         };
         Island.Margin = new Thickness(
-            position == IslandPosition.Left ? EdgeMargin : 0, IslandGeometry.TopMargin,
+            position == IslandPosition.Left ? EdgeMargin : 0, _topInset,
             position == IslandPosition.Right ? EdgeMargin : 0, 0);
         ApplyShape((double)GetValue(ProgressProperty));
     }
@@ -402,8 +407,9 @@ public partial class IslandView : UserControl
         Island.Height = _current.Height;
         Island.Radius = _current.Radius;
         var bounds = IslandBounds;
-        Backdrop.Clip = new RectangleGeometry(bounds, _current.Radius, _current.Radius);
+        Backdrop.Clip = GlassSurface.RoundedRectangle(bounds, Island.Corners);
         StageScale.CenterX = bounds.Left + (bounds.Width / 2);
-        StageScale.CenterY = bounds.Top + (bounds.Height / 2);
+        // Attached to the edge: grow downwards only, so it never lifts off the bezel.
+        StageScale.CenterY = Island.IsAttached ? bounds.Top : bounds.Top + (bounds.Height / 2);
     }
 }

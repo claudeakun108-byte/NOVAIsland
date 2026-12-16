@@ -68,7 +68,7 @@ public partial class IslandWindow : Window
         InitializeComponent();
         Width = IslandGeometry.HostWidth;
         Height = IslandGeometry.HostHeight;
-        View.SetPosition(viewModel.Settings.Position);
+        View.SetPosition(viewModel.Settings.Position, viewModel.Settings.VerticalOffset);
         View.Attach(viewModel, () => Motion);
 
         _outsideClick = new OutsideClickWatcher(OnGlobalMouseDown);
@@ -420,7 +420,7 @@ public partial class IslandWindow : Window
     private void ApplySettings()
     {
         _applyPending = false;
-        View.SetPosition(_viewModel.Settings.Position);
+        View.SetPosition(_viewModel.Settings.Position, _viewModel.Settings.VerticalOffset);
         View.Show(_viewModel.State, animate: false);
         ApplyAppearance();
         Reposition();
@@ -724,6 +724,9 @@ public partial class IslandWindow : Window
         TimeZoneInfo.ClearCachedData();
         RefreshClock();
         RefreshPower();
+        // After sleep the monitors and their scaling can differ, so place the window again.
+        Reposition();
+        RefreshWallpaper();
     }
 
     private void OnNetworkChanged(object? sender, NetworkAvailabilityEventArgs e) =>
@@ -762,7 +765,7 @@ public partial class IslandWindow : Window
         }
 
         var bounds = Placement.Top(monitor.WorkArea, IslandGeometry.HostWidth, IslandGeometry.HostHeight,
-            monitor.Dpi, _viewModel.Settings.Position);
+            monitor.Dpi, _viewModel.Settings.Position, _viewModel.Settings.HorizontalOffset);
         NativeMethods.SetWindowPos(_source.Handle, NativeMethods.HwndTopMost,
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
         UpdateBackdrop(CurrentBackground());

@@ -159,10 +159,13 @@
                         <Border Margin="1" BorderThickness="1" BorderBrush="{StaticResource Glass.InnerShade}"
                                 IsHitTestVisible="False"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border BorderThickness="1" BorderBrush="{DynamicResource Theme.Rim}" IsHitTestVisible="False"
+                        <Border x:Name="Edge" BorderThickness="1" BorderBrush="{DynamicResource Theme.Rim}" IsHitTestVisible="False"
                                 CornerRadius="{Binding Corners, RelativeSource={RelativeSource TemplatedParent}}" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsAttached" Value="True">
+                            <Setter TargetName="Edge" Property="BorderThickness" Value="1,0,1,1" />
+                        </Trigger>
                         <Trigger Property="HasBackdrop" Value="True">
                             <Setter TargetName="Scrim" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Body" Property="Background" Value="{DynamicResource Theme.Body}" />
