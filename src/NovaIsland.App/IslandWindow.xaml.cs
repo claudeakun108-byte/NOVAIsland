@@ -296,7 +296,9 @@ public partial class IslandWindow : Window
             _wasExpanded = _viewModel.IsExpanded;
             _log.Info(_wasExpanded ? "Island expanded" : "Island collapsed");
             var trace = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
-            trace.Tick += (_, _) => { trace.Stop(); _log.Info($"Layout settled {View.Describe()}"); };
+            trace.Tick += (_, _) => { trace.Stop(); NativeMethods.GetWindowRect(_source.Handle, out var rect);
+                var onScreen = View.Compact.PointToScreen(new Point(0, 0));
+                _log.Info($"Layout settled {View.Describe()}, window {rect.Left},{rect.Top} {rect.Right - rect.Left}x{rect.Bottom - rect.Top}, compact on screen {onScreen.X:0},{onScreen.Y:0}, screen {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight}"); };
             trace.Start();
             if (_wasExpanded)
             {
