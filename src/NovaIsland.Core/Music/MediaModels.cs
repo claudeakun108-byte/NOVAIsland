@@ -63,3 +63,35 @@ public interface IMediaController
 
     Task<bool> SeekAsync(TimeSpan position);
 }
+
+public static class MediaNames
+{
+    /// <summary>A readable player name from the app id Windows reports ("Spotify.exe", "Microsoft.ZuneMusic_8wekyb3d8bbwe!App").</summary>
+    public static string App(string? appId)
+    {
+        var id = (appId ?? "").Trim();
+        if (id.Length == 0)
+        {
+            return "Pemutar media";
+        }
+
+        var bang = id.IndexOf('!');
+        if (bang > 0)
+        {
+            id = id[..bang];
+            var underscore = id.IndexOf('_');
+            if (underscore > 0)
+            {
+                id = id[..underscore];
+            }
+
+            id = id[(id.LastIndexOf('.') + 1)..];
+        }
+        else if (id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            id = id[..^4];
+        }
+
+        return id.Length == 0 ? "Pemutar media" : id;
+    }
+}

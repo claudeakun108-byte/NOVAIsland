@@ -32,6 +32,7 @@ public sealed class IslandViewModel : ObservableObject
         ShowPrayerCommand = new RelayCommand(() => State = IslandState.Prayer);
         ShowSystemCommand = new RelayCommand(() => State = IslandState.System);
         ShowSettingsCommand = new RelayCommand(() => State = IslandState.Settings);
+        HideLyricsCommand = new RelayCommand(() => Settings.ShowLyrics = false);
         BackCommand = new RelayCommand(
             () => State = State == IslandState.Lyrics ? IslandState.Music : IslandState.Home);
         Music.PropertyChanged += (_, e) =>
@@ -48,6 +49,11 @@ public sealed class IslandViewModel : ObservableObject
                 or nameof(AppSettings.LyricsFontSize))
             {
                 RaiseActivity();
+                Raise(nameof(LyricsStripHeight));
+            }
+            else if (e.PropertyName == nameof(AppSettings.CompactScale))
+            {
+                Raise(nameof(PillRowHeight));
             }
         };
         Prayer.PropertyChanged += (_, e) =>
@@ -83,6 +89,9 @@ public sealed class IslandViewModel : ObservableObject
 
     public RelayCommand BackCommand { get; }
 
+    /// <summary>Turns the automatic lyrics off; they can be turned on again in the settings.</summary>
+    public RelayCommand HideLyricsCommand { get; }
+
     /// <summary>Media takes the pill over a prayer reminder.</summary>
     public CompactActivity Activity => ShowsLyricsStrip ? CompactActivity.MusicLyrics
         : Music.HasMedia ? CompactActivity.Music
@@ -93,6 +102,13 @@ public sealed class IslandViewModel : ObservableObject
     /// when the user has not turned them off. Pausing or stopping folds them away again.
     /// </summary>
     public bool ShowsLyricsStrip => Settings.ShowLyrics && Music.IsLive && Music.IsPlaying && Music.HasLyrics;
+
+    /// <summary>The music pill is showing, with or without lyrics under it.</summary>
+    public bool IsMusicPill => Activity is CompactActivity.Music or CompactActivity.MusicLyrics;
+
+    /// <summary>Height of the pill's own row (without the lyrics strip), so its content stays put when the strip grows.</summary>
+    public double PillRowHeight => IslandGeometry.For(
+        IslandState.Compact, IsMusicPill ? CompactActivity.Music : Activity, Settings.CompactScale).Height;
 
     public double LyricsStripHeight => LyricsLayout.StripHeight(Settings.LyricsLines, Settings.LyricsFontSize);
 
@@ -113,6 +129,8 @@ public sealed class IslandViewModel : ObservableObject
         _announcedStrip = height;
         Raise(nameof(Activity));
         Raise(nameof(ShowsLyricsStrip));
+        Raise(nameof(IsMusicPill));
+        Raise(nameof(PillRowHeight));
     }
 
     /// <summary>Raises PropertyChanged only on a real change, so repeated requests never restart an animation.</summary>

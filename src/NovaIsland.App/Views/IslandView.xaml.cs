@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using NovaIsland.App.Animations;
 using NovaIsland.App.Theming;
 using NovaIsland.App.Controls;
@@ -100,6 +101,7 @@ public partial class IslandView : UserControl
         DataContext = viewModel;
         viewModel.Music.PropertyChanged += OnMusicChanged;
         Lyrics.Attach(viewModel, () => !_motion().Reduced);
+        Compact.Attach(viewModel, () => !_motion().Reduced);
         ApplyMedia();
         Show(viewModel.State, animate: false);
     }
@@ -165,7 +167,7 @@ public partial class IslandView : UserControl
         _to = _viewModel is null
             ? IslandGeometry.For(state)
             : IslandGeometry.For(state, _viewModel.Activity, _viewModel.Settings.CompactScale,
-                _viewModel.Settings.ExpandedWidth);
+                _viewModel.Settings.ExpandedWidth, _viewModel.LyricsStripHeight);
 
         var expanded = state is not (IslandState.Compact or IslandState.Notification);
         var page = _pages[state];
@@ -382,7 +384,8 @@ public partial class IslandView : UserControl
 
     private void OnMusicChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MusicViewModel.TrackIndex) or nameof(MusicViewModel.IsPreview))
+        if (e.PropertyName is nameof(MusicViewModel.TrackIndex) or nameof(MusicViewModel.IsPreview)
+            or nameof(MusicViewModel.Artwork) or nameof(MusicViewModel.IsLive))
         {
             ApplyMedia();
         }
@@ -397,6 +400,13 @@ public partial class IslandView : UserControl
             var art = SampleArtwork.Get(_viewModel.Music.TrackIndex);
             colour = PaletteExtractor.Dominant(Wallpaper.Pixels(art).Pixels);
             var brush = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+            brush.Freeze();
+            Resources["Music.Artwork"] = brush;
+        }
+        else if (_viewModel?.Music is { IsLive: true, Artwork: BitmapSource live })
+        {
+            colour = PaletteExtractor.Dominant(Wallpaper.Pixels(live).Pixels);
+            var brush = new ImageBrush(live) { Stretch = Stretch.UniformToFill };
             brush.Freeze();
             Resources["Music.Artwork"] = brush;
         }

@@ -52,6 +52,10 @@ public partial class IslandWindow : Window
     private string? _loadingImage;
     private string? _failedImage;
     private bool _dialogOpen;
+    private readonly LocalLrcProvider _localLyrics;
+    private readonly LyricsCoordinator _lyricsCoordinator;
+    private readonly MediaSession _media;
+    private string _lastMediaLog = "";
     private string? _loggedTheme;
     private DateTime _cpuSampled;
     private IntPtr _previousForeground;
@@ -70,6 +74,20 @@ public partial class IslandWindow : Window
         Height = IslandGeometry.HostHeight;
         View.SetPosition(viewModel.Settings.Position, viewModel.Settings.VerticalOffset);
         View.Attach(viewModel, () => Motion);
+
+        // Music: the Windows media session, and lyrics from .lrc files the user chose.
+        var settings = viewModel.Settings;
+        _localLyrics = new LocalLrcProvider(() => settings.LyricsFolder, key => settings.LrcFiles.GetValueOrDefault(key));
+        _lyricsCoordinator = new LyricsCoordinator(
+            viewModel.Music, new LyricsService([_localLyrics]), e => _log.Error("Lyrics lookup failed", e));
+        _media = new MediaSession(log, OnMediaChanged);
+        viewModel.Music.AttachController(_media);
+        viewModel.Music.LoadLrcRequested += ChooseLrcFile;
+        viewModel.Music.RescanRequested += () =>
+        {
+            _localLyrics.Rescan();
+            _lyricsCoordinator.Refresh();
+        };
 
         _outsideClick = new OutsideClickWatcher(OnGlobalMouseDown);
         _clock.Tick += (_, _) => RefreshClock();
@@ -99,6 +117,7 @@ public partial class IslandWindow : Window
         };
         View.SettingsPage.ChooseImageButton.Click += (_, _) => ChooseImage();
         View.SettingsPage.ApplyImageButton.Click += (_, _) => ApplyImage();
+        View.SettingsPage.ChooseLyricsFolderButton.Click += (_, _) => ChooseLyricsFolder();
         View.SettingsPage.QuitButton.Click += (_, _) => Close();
         View.Notice.DismissButton.Click += (_, _) => _viewModel.DismissNotice();
     }
@@ -134,6 +153,7 @@ public partial class IslandWindow : Window
         }
 
         NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+        _ = _media.StartAsync();
 
         RefreshClock();
         _viewModel.Status.UpdateNetwork(SystemStatus.NetworkAvailable());
@@ -182,6 +202,8 @@ public partial class IslandWindow : Window
         _outsideClick.Dispose();
         _fullScreen?.Dispose();
         _backdrop?.Dispose();
+        _media.Dispose();
+        _lyricsCoordinator.Dispose();
         if (_source is not null)
         {
             NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
@@ -650,6 +672,91 @@ public partial class IslandWindow : Window
         View.SetBackdrop(bitmap);
     }
 
+    // ---- music: the Windows media session and lyrics files ----
+
+    /// <summary>Called on a background thread by the media session.</summary>
+    private void OnMediaChanged(MediaSnapshot? snapshot, System.Windows.Media.Imaging.BitmapSource? artwork) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            var music = _viewModel.Music;
+            music.ApplyMedia(snapshot);
+            music.SetArtwork(music.IsLive ? artwork : null);
+
+            var summary = snapshot is { IsShownAsMusic: true }
+                ? $"{snapshot.Status} / {snapshot.Kind} / {snapshot.App} / {snapshot.Title} - {snapshot.Artist}"
+                : snapshot is null ? "none" : $"ignored {snapshot.Status} / {snapshot.Kind} / {snapshot.App}";
+            if (summary != _lastMediaLog)
+            {
+                _lastMediaLog = summary;
+                _log.Info($"Media: {summary}");
+            }
+        });
+
+    private void ChooseLrcFile()
+    {
+        if (_viewModel.Music.CurrentTrack is not { } track)
+        {
+            return;
+        }
+
+        _dialogOpen = true;
+        string? chosen = null;
+        try
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Pilih file lirik untuk lagu ini",
+                Filter = "Lirik LRC|*.lrc|Semua berkas|*.*",
+                CheckFileExists = true,
+            };
+            if (dialog.ShowDialog(this) == true)
+            {
+                chosen = dialog.FileName;
+            }
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var files = new Dictionary<string, string>(_viewModel.Settings.LrcFiles) { [track.Key] = chosen };
+        _viewModel.Settings.LrcFiles = files; // saved with the other settings
+        _viewModel.Music.MarkSearching();
+        _lyricsCoordinator.Refresh();
+        _log.Info("A lyrics file was chosen for the current song");
+    }
+
+    private void ChooseLyricsFolder()
+    {
+        _dialogOpen = true;
+        string? chosen = null;
+        try
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Pilih folder berisi file .lrc" };
+            if (dialog.ShowDialog(this) == true)
+            {
+                chosen = dialog.FolderName;
+            }
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (!string.IsNullOrEmpty(chosen))
+        {
+            _viewModel.Settings.LyricsFolder = chosen;
+            _localLyrics.Rescan();
+            _lyricsCoordinator.Refresh();
+            _log.Info("A lyrics folder was chosen");
+        }
+    }
+
     // ---- choosing a picture: preview first, then apply ----
 
     private async void ChooseImage()
@@ -740,6 +847,7 @@ public partial class IslandWindow : Window
         // After sleep the monitors and their scaling can differ, so place the window again.
         Reposition();
         RefreshWallpaper();
+        _media.Refresh();
     }
 
     private void OnNetworkChanged(object? sender, NetworkAvailabilityEventArgs e) =>

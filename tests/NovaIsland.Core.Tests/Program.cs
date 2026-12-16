@@ -461,6 +461,14 @@ Test("media session: a music session is detected with title, artist and app", ()
     True(music.IsPlaying, "playing");
 });
 
+Test("media session: player names are readable", () =>
+{
+    Equal("Spotify", MediaNames.App("Spotify.exe"));
+    Equal("ZuneMusic", MediaNames.App("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+    Equal("chrome", MediaNames.App("chrome.exe"));
+    Equal("Pemutar media", MediaNames.App(null));
+});
+
 Test("media session: no session, stopped session and video are idle", () =>
 {
     var music = new MusicViewModel();

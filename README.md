@@ -53,13 +53,13 @@ dotnet run --project src/NovaIsland.App -c Release
 The UI smoke test uses the mouse and keyboard, so leave the computer alone while it runs. Close any running copy first.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows/NovaIsland.exe
+powershell -ExecutionPolicy Bypass -File tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows10.0.19041.0/NovaIsland.exe
 ```
 
 To draw every state into `design-sheet.png` without opening the island:
 
 ```powershell
-src/NovaIsland.App/bin/Release/net10.0-windows/NovaIsland.exe --render-previews preview
+src/NovaIsland.App/bin/Release/net10.0-windows10.0.19041.0/NovaIsland.exe --render-previews preview
 ```
 
 CI saves its screenshots to the `ci/screenshots` branch, in `latest/`.

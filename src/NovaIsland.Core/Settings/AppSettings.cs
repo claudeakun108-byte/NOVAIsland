@@ -117,7 +117,21 @@ public sealed class AppSettings : ObservableObject
     public LyricsLines LyricsLines { get => _lyricsLines; set => Set(ref _lyricsLines, Known(value)); }
 
     /// <summary>Size of the active line in the pill, 12 to 20.</summary>
-    public double LyricsFontSize { get => _lyricsFontSize; set => Set(ref _lyricsFontSize, Math.Clamp(double.IsNaN(value) ? 14 : value, 12, 20)); }
+    public double LyricsFontSize
+    {
+        get => _lyricsFontSize;
+        set
+        {
+            if (Set(ref _lyricsFontSize, Math.Clamp(double.IsNaN(value) ? 14 : value, 12, 20)))
+            {
+                Raise(nameof(LyricsFontSizeNext));
+            }
+        }
+    }
+
+    /// <summary>Size of the upcoming line, a little smaller than the active one.</summary>
+    [JsonIgnore]
+    public double LyricsFontSizeNext => Math.Round(_lyricsFontSize * 0.86, 1);
 
     /// <summary>Strength of the lines that are not active, 0.3 to 0.9.</summary>
     public double LyricsOpacity { get => _lyricsOpacity; set => Set(ref _lyricsOpacity, Math.Clamp(double.IsNaN(value) ? 0.55 : value, 0.3, 0.9)); }
