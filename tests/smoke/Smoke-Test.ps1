@@ -236,10 +236,10 @@ try {
     Click 'TabLayout'
     $before = $centredLeft
     Click 'PositionCustom'
-    Set-Slider 'HorizontalOffsetSlider' 200
+    Set-Slider 'HorizontalOffsetSlider' 100
     Click-Outside
     $after = Left-Of 'CompactButton'
-    Check "custom offset shifts the pill sideways (before $before, after $after)" (($after - $before) -ge 190 -and ($after - $before) -le 210)
+    Check "custom offset shifts the pill sideways (before $before, after $after)" (($after - $before) -ge 95 -and ($after - $before) -le 105)
     Click 'CompactButton'
     Click 'NavSettings'
     Click 'TabLayout'
