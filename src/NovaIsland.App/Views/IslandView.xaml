@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:NovaIsland.App.Controls"
              xmlns:views="clr-namespace:NovaIsland.App.Views"
-             Width="760" Height="490" Focusable="False" UseLayoutRounding="False"
+             Focusable="False" UseLayoutRounding="False"
              FontFamily="{StaticResource Glass.Font}" TextOptions.TextFormattingMode="Ideal">
     <UserControl.Resources>
         <!-- Navigation items; the selection is one pill that slides between them. -->

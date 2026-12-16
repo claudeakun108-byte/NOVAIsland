@@ -39,6 +39,8 @@ public partial class IslandView : UserControl
     public IslandView()
     {
         InitializeComponent();
+        Width = IslandGeometry.HostWidth;
+        Height = IslandGeometry.HostHeight;
         _theme = new AppSettings().ResolveTheme(BackdropInfo.Unknown);
         foreach (var preset in ThemeBuilder.Presets)
         {
