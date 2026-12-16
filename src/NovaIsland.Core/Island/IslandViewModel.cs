@@ -46,14 +46,15 @@ public sealed class IslandViewModel : ObservableObject
         Settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppSettings.ShowLyrics) or nameof(AppSettings.LyricsLines)
-                or nameof(AppSettings.LyricsFontSize))
+                or nameof(AppSettings.LyricsFontSize) or nameof(AppSettings.LyricsPlacement)
+                or nameof(AppSettings.ShowArtwork) or nameof(AppSettings.ShowTitle) or nameof(AppSettings.ShowArtist)
+                or nameof(AppSettings.ShowClock) or nameof(AppSettings.ShowVisualizer)
+                or nameof(AppSettings.ClosedWidth) or nameof(AppSettings.ClosedHeight) or nameof(AppSettings.CompactScale)
+                or nameof(AppSettings.ExpandedHeight) or nameof(AppSettings.CornerCurve))
             {
                 RaiseActivity();
                 Raise(nameof(LyricsStripHeight));
-            }
-            else if (e.PropertyName == nameof(AppSettings.CompactScale))
-            {
-                Raise(nameof(PillRowHeight));
+                Raise(nameof(Metrics));
             }
         };
         Prayer.PropertyChanged += (_, e) =>
@@ -101,23 +102,41 @@ public sealed class IslandViewModel : ObservableObject
     /// Lyrics grow out of the pill by themselves, only for a real song that is playing, with synchronised lyrics,
     /// when the user has not turned them off. Pausing or stopping folds them away again.
     /// </summary>
-    public bool ShowsLyricsStrip => Settings.ShowLyrics && Music.IsLive && Music.IsPlaying && Music.HasLyrics;
+    public bool ShowsLyricsStrip => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Below;
+
+    /// <summary>Lyrics take the place of the title inside the closed pill.</summary>
+    public bool LyricsInside => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Inside;
+
+    private bool LyricsReady => Settings.ShowLyrics && Music.IsLive && Music.IsPlaying && Music.HasLyrics;
+
+    public IslandMetrics Metrics => new(Settings.ClosedWidth, Settings.ClosedHeight, Settings.ExpandedHeight, Settings.CornerCurve);
+
+    /// <summary>What the closed music pill shows, given its width and the user's choices.</summary>
+    public ClosedContent Closed => ClosedLayout.Music(
+        IslandGeometry.For(IslandState.Compact, CompactActivity.Music, Settings.CompactScale, Settings.ExpandedWidth, 0, Metrics).Width,
+        Settings);
+
+    public bool IdleClock => ClosedLayout.IdleClock(Settings.ClosedWidth, Settings);
 
     /// <summary>The music pill is showing, with or without lyrics under it.</summary>
     public bool IsMusicPill => Activity is CompactActivity.Music or CompactActivity.MusicLyrics;
 
     /// <summary>Height of the pill's own row (without the lyrics strip), so its content stays put when the strip grows.</summary>
     public double PillRowHeight => IslandGeometry.For(
-        IslandState.Compact, IsMusicPill ? CompactActivity.Music : Activity, Settings.CompactScale).Height;
+        IslandState.Compact, IsMusicPill ? CompactActivity.Music : Activity, Settings.CompactScale, Settings.ExpandedWidth, 0, Metrics).Height;
 
     public double LyricsStripHeight => LyricsLayout.StripHeight(Settings.LyricsLines, Settings.LyricsFontSize);
 
     public IslandShape Shape => IslandGeometry.For(
-        State, Activity, Settings.CompactScale, Settings.ExpandedWidth, LyricsStripHeight);
+        State, Activity, Settings.CompactScale, Settings.ExpandedWidth, LyricsStripHeight, Metrics);
 
     /// <summary>Announces a change only when the pill would really look different.</summary>
     private void RaiseActivity()
     {
+        Raise(nameof(Closed));
+        Raise(nameof(LyricsInside));
+        Raise(nameof(IdleClock));
+        Raise(nameof(PillRowHeight));
         var activity = Activity;
         var height = LyricsStripHeight;
         if (activity == _announcedActivity && height == _announcedStrip)
@@ -130,7 +149,6 @@ public sealed class IslandViewModel : ObservableObject
         Raise(nameof(Activity));
         Raise(nameof(ShowsLyricsStrip));
         Raise(nameof(IsMusicPill));
-        Raise(nameof(PillRowHeight));
     }
 
     /// <summary>Raises PropertyChanged only on a real change, so repeated requests never restart an animation.</summary>

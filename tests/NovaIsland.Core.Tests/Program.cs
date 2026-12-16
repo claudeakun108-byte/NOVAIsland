@@ -851,6 +851,194 @@ Test("lyrics settings are clamped, saved and survive a reset of the appearance",
     }
 });
 
+// ---- Stage 1C: sizes, closed content, lyrics placement, restore defaults ----
+
+Test("sizes: defaults are slim and the user's sizes resize the pill", () =>
+{
+    var idle = IslandGeometry.For(IslandState.Compact);
+    Equal(200.0, idle.Width);
+    Equal(34.0, idle.Height);
+    var wide = IslandGeometry.For(IslandState.Compact, metrics: new IslandMetrics(ClosedWidth: 300, ClosedHeight: 40));
+    Equal(300.0, wide.Width);
+    Equal(40.0, wide.Height);
+    var clamped = IslandGeometry.For(IslandState.Compact, metrics: new IslandMetrics(ClosedWidth: 5000, ClosedHeight: 1));
+    Equal(320.0, clamped.Width);
+    Equal(26.0, clamped.Height);
+});
+
+Test("sizes: the music pill follows the closed width and stays slim", () =>
+{
+    var small = IslandGeometry.For(IslandState.Compact, CompactActivity.Music);
+    var large = IslandGeometry.For(IslandState.Compact, CompactActivity.Music, metrics: new IslandMetrics(ClosedWidth: 320));
+    True(large.Width > small.Width, "wider");
+    Equal(40.0, small.Height);
+    True(small.Width is >= 260 and <= 380, "within range");
+});
+
+Test("sizes: expanded height and corner curve apply to every panel", () =>
+{
+    var tall = new IslandMetrics(ExpandedHeight: 300, CornerCurve: 0.5);
+    var normal = IslandGeometry.For(IslandState.Music);
+    var changed = IslandGeometry.For(IslandState.Music, metrics: tall);
+    Equal(normal.Height + 48, changed.Height);
+    True(changed.Radius < normal.Radius, "squarer corners");
+    Equal(IslandGeometry.For(IslandState.Home, metrics: tall).Height + 36, changed.Height);
+    var pill = IslandGeometry.For(IslandState.Compact, metrics: new IslandMetrics(CornerCurve: 0.5));
+    True(pill.Radius < pill.Height / 2, "pill corners follow the curve");
+});
+
+Test("sizes: the biggest settings still fit the host window and a small screen", () =>
+{
+    var biggest = new IslandMetrics(320, 44, 300, 1);
+    foreach (var state in Enum.GetValues<IslandState>())
+    {
+        foreach (var activity in Enum.GetValues<CompactActivity>())
+        {
+            var shape = IslandGeometry.For(state, activity, 1.3, 700, LyricsLayout.StripHeight(LyricsLines.CurrentAndNext, 20), biggest);
+            True(shape.Width <= IslandGeometry.HostWidth - 30, $"{state}/{activity} width");
+            True(shape.Height + 48 + IslandGeometry.TopMargin < IslandGeometry.HostHeight, $"{state}/{activity} height");
+        }
+    }
+
+    // 150 % scaling on a 1366x768 laptop: the host window is clamped inside the work area.
+    var area = new PixelRect(0, 0, 1366, 728);
+    var rect = Placement.Top(area, IslandGeometry.HostWidth, IslandGeometry.HostHeight, 144);
+    True(rect.Left >= 0 && rect.Left + rect.Width <= 1366 && rect.Top + rect.Height <= 728, "inside the screen");
+});
+
+Test("closed layout: the clock goes first when room runs out, then the visualizer, artist and artwork", () =>
+{
+    var all = new AppSettings();
+    var roomy = ClosedLayout.Music(380, all);
+    True(roomy.Artwork && roomy.Title && roomy.Artist && roomy.Clock && roomy.Visualizer, "everything fits");
+    var mid = ClosedLayout.Music(290, all);
+    True(!mid.Clock && mid.Visualizer && mid.Artist, "clock dropped first");
+    var tight = ClosedLayout.Music(230, all);
+    True(!tight.Clock && !tight.Visualizer, "visualizer dropped next");
+    var tiny = ClosedLayout.Music(150, all);
+    True(!tiny.Artist && !tiny.Artwork && tiny.Title, "title always stays");
+});
+
+Test("closed layout: the user's choices are respected", () =>
+{
+    var settings = new AppSettings { ShowArtwork = false, ShowArtist = false, ShowClock = false, ShowVisualizer = false };
+    var content = ClosedLayout.Music(380, settings);
+    True(!content.Artwork && !content.Artist && !content.Clock && !content.Visualizer && content.Title, "off stays off");
+    settings.ShowTitle = false;
+    True(ClosedLayout.Music(380, settings).Title, "a pill with no title and no artist still names the song");
+    settings.ShowArtist = true;
+    var artistOnly = ClosedLayout.Music(380, settings);
+    True(!artistOnly.Title && artistOnly.Artist, "artist only");
+    True(!ClosedLayout.IdleClock(200, new AppSettings { ShowClock = false }), "idle clock off");
+    True(ClosedLayout.IdleClock(200, new AppSettings()), "idle clock on");
+});
+
+Test("lyrics placement: inside, below and panel behave differently and pausing closes them", () =>
+{
+    var vm = new IslandViewModel();
+    var tracks = new List<TrackInfo>();
+    vm.Music.TrackChanged += tracks.Add;
+    vm.Music.ApplyMedia(Snap());
+    vm.Music.SetLyrics(tracks[0].Key, Found(Song));
+    vm.Settings.LyricsPlacement = LyricsPlacement.Below;
+    True(vm.ShowsLyricsStrip && !vm.LyricsInside, "below");
+    Equal(CompactActivity.MusicLyrics, vm.Activity);
+    vm.Settings.LyricsPlacement = LyricsPlacement.Inside;
+    True(!vm.ShowsLyricsStrip && vm.LyricsInside, "inside");
+    Equal(CompactActivity.Music, vm.Activity);
+    var insideHeight = vm.Shape.Height;
+    Equal(IslandGeometry.For(IslandState.Compact, CompactActivity.Music).Height, insideHeight);
+    vm.Settings.LyricsPlacement = LyricsPlacement.Panel;
+    True(!vm.ShowsLyricsStrip && !vm.LyricsInside, "panel: nothing in the closed pill");
+    True(vm.Music.HasLyrics, "lyrics are still loaded for the panel");
+    vm.Settings.LyricsPlacement = LyricsPlacement.Inside;
+    vm.Music.ApplyMedia(Snap(status: MediaStatus.Paused));
+    True(!vm.LyricsInside, "paused closes them");
+    True(vm.Music.HasMedia, "music detection continues");
+    vm.Music.ApplyMedia(Snap());
+    vm.Settings.ShowLyrics = false;
+    True(!vm.LyricsInside && vm.Music.HasMedia, "hiding lyrics does not stop music detection");
+});
+
+Test("music while sizes change: the pill resizes and notifies", () =>
+{
+    var vm = new IslandViewModel();
+    vm.Music.ApplyMedia(Snap());
+    var before = vm.Shape.Width;
+    var raised = new List<string?>();
+    vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+    vm.Settings.ClosedWidth = 300;
+    True(vm.Shape.Width > before, "wider pill");
+    True(raised.Contains(nameof(vm.Closed)) && raised.Contains(nameof(vm.Metrics)), "view is told");
+    vm.Settings.ShowClock = false;
+    True(!vm.Closed.Clock, "clock hidden");
+});
+
+Test("song and artwork changes: title and artwork are announced once, an unchanged artwork is not", () =>
+{
+    var music = new MusicViewModel();
+    var names = new List<string?>();
+    music.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+    music.ApplyMedia(Snap());
+    music.SetArtwork("a");
+    names.Clear();
+    music.SetArtwork("a");
+    Equal(0, names.Count(n => n == nameof(music.Artwork)));
+    music.SetArtwork("b");
+    Equal(1, names.Count(n => n == nameof(music.Artwork)));
+    names.Clear();
+    music.ApplyMedia(Snap(position: 20));
+    music.ApplyMedia(Snap(position: 21));
+    music.ApplyMedia(Snap(title: "Lagu Lain", position: 0));
+    True(names.Contains(nameof(music.Title)), "title announced");
+    Equal("Lagu Lain", music.Title);
+});
+
+Test("restore defaults brings every new setting back, and the settings survive a restart", () =>
+{
+    var settings = new AppSettings
+    {
+        ClosedWidth = 300, ClosedHeight = 40, ExpandedHeight = 280, CornerCurve = 0.6, GlassIntensity = 1.4,
+        ShowVisualizer = false, ShowArtwork = false, ShowTitle = false, ShowArtist = false, ShowClock = false,
+        LyricsPlacement = LyricsPlacement.Inside, ShowLyrics = false,
+    };
+    var path = Path.Combine(Path.GetTempPath(), $"nova-1c-{Guid.NewGuid():N}.json");
+    try
+    {
+        var store = new SettingsStore(path);
+        True(store.Save(settings), "saved");
+        var loaded = store.Load();
+        Equal(300.0, loaded.ClosedWidth);
+        Equal(40.0, loaded.ClosedHeight);
+        Equal(280.0, loaded.ExpandedHeight);
+        Equal(0.6, loaded.CornerCurve);
+        Equal(1.4, loaded.GlassIntensity);
+        Equal(LyricsPlacement.Inside, loaded.LyricsPlacement);
+        True(!loaded.ShowVisualizer && !loaded.ShowArtwork && !loaded.ShowTitle && !loaded.ShowArtist && !loaded.ShowClock && !loaded.ShowLyrics, "toggles");
+        loaded.Reset();
+        var d = new AppSettings();
+        Equal(d.ClosedWidth, loaded.ClosedWidth);
+        Equal(d.ClosedHeight, loaded.ClosedHeight);
+        Equal(d.ExpandedHeight, loaded.ExpandedHeight);
+        Equal(d.CornerCurve, loaded.CornerCurve);
+        Equal(d.GlassIntensity, loaded.GlassIntensity);
+        Equal(d.LyricsPlacement, loaded.LyricsPlacement);
+        True(loaded.ShowVisualizer && loaded.ShowArtwork && loaded.ShowTitle && loaded.ShowArtist && loaded.ShowClock && loaded.ShowLyrics, "toggles back on");
+        Equal(0.0, new AppSettings { ClosedWidth = double.NaN }.ClosedWidth - 200);
+    }
+    finally
+    {
+        File.Delete(path);
+    }
+});
+
+Test("glass intensity strengthens or softens the material", () =>
+{
+    var soft = new AppSettings { GlassIntensity = 0.5 }.ResolveTheme(BackdropInfo.Unknown);
+    var strong = new AppSettings { GlassIntensity = 1.5 }.ResolveTheme(BackdropInfo.Unknown);
+    True(strong.Highlight > soft.Highlight && strong.Border > soft.Border, "stronger highlights and edges");
+});
+
 Console.WriteLine($"{total - failures}/{total} passed");
 return failures == 0 ? 0 : 1;
 
