@@ -131,6 +131,9 @@ public partial class IslandView : UserControl
     /// <summary>Distance of the island's top edge from the top of the host window, as laid out.</summary>
     public double IslandTop => Island.TranslatePoint(new Point(0, 0), this).Y;
 
+    public string Describe() =>
+        $"margin {Island.Margin.Top}, island {Island.ActualWidth:0}x{Island.ActualHeight:0} top {IslandTop:0.#}, compact {Compact.ActualHeight:0} top {Compact.TranslatePoint(new Point(0, 0), this).Y:0.#}, attached {Island.IsAttached}, scale {StageScale.ScaleY:0.###}";
+
     /// <summary>Places the island inside the host window: side, and the gap to the top edge.</summary>
     public void SetPosition(IslandPosition position, double verticalOffset)
     {

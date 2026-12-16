@@ -424,6 +424,8 @@ public partial class IslandWindow : Window
         View.Show(_viewModel.State, animate: false);
         ApplyAppearance();
         Reposition();
+        UpdateLayout();
+        _log.Info($"Layout {View.Describe()}");
     }
 
     private void SaveSettings()
