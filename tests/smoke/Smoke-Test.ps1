@@ -239,7 +239,7 @@ try {
     Set-Slider 'HorizontalOffsetSlider' 200
     Click-Outside
     $after = Left-Of 'CompactButton'
-    Check 'custom offset shifts the pill sideways' (($after - $before) -ge 190 -and ($after - $before) -le 210)
+    Check "custom offset shifts the pill sideways (before $before, after $after)" (($after - $before) -ge 190 -and ($after - $before) -le 210)
     Click 'CompactButton'
     Click 'NavSettings'
     Click 'TabLayout'
