@@ -18,12 +18,12 @@
                 <Button x:Name="BackButton" Style="{StaticResource Button.Ghost}" Command="{Binding BackCommand}"
                         ToolTip="Kembali ke musik" AutomationProperties.Name="Kembali ke musik"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.ChevronLeft}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path></Button>
                 <Border Width="36" Height="36" CornerRadius="11" Margin="6,0,11,0" Background="{DynamicResource Music.Artwork}"
-                        Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}" />
+                        Visibility="{Binding Music.HasMedia, Converter={StaticResource Show}}" />
                 <Border HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="9" Background="#2EFFC857"
         BorderBrush="#55FFC857" BorderThickness="1" Padding="8,1" DockPanel.Dock="Right" Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}">
     <TextBlock Text="LIRIK CONTOH" Foreground="#FFE2A6" FontSize="10" FontWeight="SemiBold" />
 </Border>
-                <StackPanel VerticalAlignment="Center" Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}">
+                <StackPanel VerticalAlignment="Center" Visibility="{Binding Music.HasMedia, Converter={StaticResource Show}}">
                     <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" />
                 </StackPanel>
@@ -34,15 +34,32 @@
     <Style TargetType="Grid">
         <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Music.IsPreview}" Value="False">
+            <DataTrigger Binding="{Binding Music.HasLyrics}" Value="False">
                 <Setter Property="Visibility" Value="Visible" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
 </Grid.Style>
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="Lirik belum tersedia" Style="{StaticResource Text.Title}" HorizontalAlignment="Center" />
-                    <TextBlock Text="Sumber lirik berlisensi akan ditambahkan di tahap 1B." Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="LyricsHeadline" HorizontalAlignment="Center">
+                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
+                            <Setter Property="Text" Value="Belum ada musik" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Music.LyricsStatus}" Value="Searching"><Setter Property="Text" Value="Mencari lirik…" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Music.LyricsStatus}" Value="Unavailable"><Setter Property="Text" Value="Lyrics unavailable" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style></TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock x:Name="LyricsReason" Text="{Binding Music.LyricsMessage}" Style="{StaticResource Text.Muted}" Margin="0,6,0,0"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                    <TextBlock Text="Lirik hanya dibaca dari file .lrc yang Anda pilih. Tidak ada pencarian online." Style="{StaticResource Text.Muted}"
+                               Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                               Visibility="{Binding Music.LyricsUnavailable, Converter={StaticResource Show}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"
+                                Visibility="{Binding Music.LyricsUnavailable, Converter={StaticResource Show}}">
+                        <Button x:Name="LoadLrcButton" Style="{StaticResource Button.Pill}" Command="{Binding Music.LoadLrcCommand}" Content="Muat file LRC" AutomationProperties.Name="Muat file LRC" />
+                        <Button x:Name="SearchLyricsButton" Style="{StaticResource Button.Ghost}" Width="Auto" Padding="12,0" Margin="8,0,0,0" Command="{Binding Music.SearchLyricsAgainCommand}" Content="Cari lagi" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
 
@@ -95,7 +112,7 @@
             </Grid>
 
             <DockPanel Grid.Row="2" Margin="12,0,12,0" VerticalAlignment="Center"
-                       Visibility="{Binding Music.IsPreview, Converter={StaticResource Show}}">
+                       Visibility="{Binding Music.HasMedia, Converter={StaticResource Show}}">
                 <TextBlock Text="{Binding Music.PositionText}" Style="{StaticResource Text.Muted}" FontSize="11" Width="32" VerticalAlignment="Center" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Music.DurationText}" Style="{StaticResource Text.Muted}" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center" />
                 <Slider Style="{StaticResource Slider.Music}" VerticalAlignment="Center" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"

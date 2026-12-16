@@ -433,5 +433,449 @@ Test("logger appends and rotates", () =>
     }
 });
 
+// ---- Stage 1B: media session, lyrics ----
+
+MediaSnapshot Snap(string title = "Lagu A", string artist = "Artis A", MediaStatus status = MediaStatus.Playing,
+    MediaKind kind = MediaKind.Music, double position = 0, double duration = 200, string app = "Pemutar",
+    bool next = true, bool previous = true, bool seek = true, double rate = 1) =>
+    new(app, title, artist, "Album", status, kind, TimeSpan.FromSeconds(position), TimeSpan.FromSeconds(duration),
+        rate, true, next, previous, seek);
+
+LyricsResult Found(string lrc, string source = "tes") =>
+    new(LyricsStatus.Found, LrcParser.Parse(lrc), source);
+
+const string Song = "[00:05.00]satu\n[00:10.00]dua\n[00:15.50]tiga\n";
+
+void WaitFor(Task task) => task.GetAwaiter().GetResult();
+
+Test("media session: a music session is detected with title, artist and app", () =>
+{
+    var music = new MusicViewModel();
+    music.ApplyMedia(Snap(position: 12));
+    True(music.IsLive && music.HasMedia && !music.IsPreview, "live");
+    Equal("Lagu A", music.Title);
+    Equal("Artis A", music.Artist);
+    Equal("Pemutar", music.AppName);
+    Equal("0:12", music.PositionText);
+    Equal("3:20", music.DurationText);
+    True(music.IsPlaying, "playing");
+});
+
+Test("media session: player names are readable", () =>
+{
+    Equal("Spotify", MediaNames.App("Spotify.exe"));
+    Equal("ZuneMusic", MediaNames.App("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+    Equal("chrome", MediaNames.App("chrome.exe"));
+    Equal("Pemutar media", MediaNames.App(null));
+});
+
+Test("media session: no session, stopped session and video are idle", () =>
+{
+    var music = new MusicViewModel();
+    music.ApplyMedia(null);
+    True(!music.HasMedia, "nothing");
+    music.ApplyMedia(Snap(status: MediaStatus.Stopped));
+    True(!music.HasMedia, "stopped");
+    music.ApplyMedia(Snap(kind: MediaKind.Video));
+    True(!music.HasMedia, "video is not music");
+    music.ApplyMedia(Snap(kind: MediaKind.Image));
+    True(!music.HasMedia, "image is not music");
+    music.ApplyMedia(Snap(kind: MediaKind.Unknown));
+    True(music.IsLive, "a session that does not say what it plays is shown");
+});
+
+Test("media session: paused is shown, and ending the session returns to idle", () =>
+{
+    var vm = new IslandViewModel();
+    vm.Music.ApplyMedia(Snap(status: MediaStatus.Paused));
+    True(vm.Music.HasMedia && !vm.Music.IsPlaying, "paused");
+    Equal(CompactActivity.Music, vm.Activity);
+    vm.Music.ApplyMedia(Snap(status: MediaStatus.Stopped));
+    Equal(CompactActivity.Idle, vm.Activity);
+    vm.Music.ApplyMedia(Snap());
+    vm.Music.ApplyMedia(null);
+    Equal(CompactActivity.Idle, vm.Activity);
+    Equal(LyricsStatus.None, vm.Music.LyricsStatus);
+});
+
+Test("media session: empty metadata is handled", () =>
+{
+    var music = new MusicViewModel();
+    var asked = 0;
+    music.TrackChanged += _ => asked++;
+    music.ApplyMedia(Snap(title: "  ", artist: ""));
+    Equal("Media tanpa judul", music.Title);
+    Equal("Pemutar", music.Artist);
+    Equal(0, asked);
+    Equal(LyricsStatus.Unavailable, music.LyricsStatus);
+    True(music.Artwork is null, "no artwork");
+});
+
+Test("media session: a new song resets position and lyrics, the same song does not", () =>
+{
+    var music = new MusicViewModel();
+    var tracks = new List<TrackInfo>();
+    music.TrackChanged += tracks.Add;
+    music.ApplyMedia(Snap(position: 30));
+    music.SetLyrics(tracks[0].Key, Found(Song));
+    True(music.HasLyrics, "lyrics A");
+    music.ApplyMedia(Snap(position: 33));
+    Equal(1, tracks.Count);
+    True(music.HasLyrics, "kept for the same song");
+    music.ApplyMedia(Snap(title: "Lagu B", artist: "Artis B", position: 1));
+    Equal(2, tracks.Count);
+    Equal("Lagu B", music.Title);
+    Equal("0:01", music.PositionText);
+    True(!music.HasLyrics, "lyrics A are gone");
+    Equal(LyricsStatus.Searching, music.LyricsStatus);
+    music.SetLyrics(tracks[0].Key, Found(Song));
+    True(!music.HasLyrics, "a late answer for song A is ignored");
+});
+
+Test("media session: artwork is kept only while the song is shown", () =>
+{
+    var music = new MusicViewModel();
+    music.ApplyMedia(Snap());
+    music.SetArtwork("picture");
+    Equal("picture", (string?)music.Artwork);
+    music.ApplyMedia(null);
+    True(music.Artwork is null, "cleared");
+});
+
+Test("media session: a live song replaces the preview and the preview cannot mix in", () =>
+{
+    var music = new MusicViewModel();
+    music.StartPreviewCommand.Execute(null);
+    True(music.IsPreview, "preview");
+    music.ApplyMedia(Snap());
+    True(music.IsLive && !music.IsPreview, "live took over");
+    Equal("Lagu A", music.Title);
+    music.StartPreviewCommand.Execute(null);
+    True(!music.IsPreview, "no sample data beside a real song");
+});
+
+Test("media session: position follows the clock, the rate, and stops at the end or when paused", () =>
+{
+    var music = new MusicViewModel();
+    music.ApplyMedia(Snap(position: 10, duration: 20));
+    music.Advance(TimeSpan.FromSeconds(4));
+    Equal("0:14", music.PositionText);
+    music.ApplyMedia(Snap(position: 10, duration: 20, rate: 2));
+    music.Advance(TimeSpan.FromSeconds(4));
+    Equal("0:18", music.PositionText);
+    music.Advance(TimeSpan.FromSeconds(30));
+    Equal("0:20", music.PositionText);
+    music.ApplyMedia(Snap(position: 5, duration: 20, status: MediaStatus.Paused));
+    music.Advance(TimeSpan.FromSeconds(4));
+    Equal("0:05", music.PositionText);
+});
+
+Test("media controls reach the session; unsupported ones are disabled", () =>
+{
+    var music = new MusicViewModel();
+    var controller = new FakeController();
+    music.AttachController(controller);
+    music.ApplyMedia(Snap(next: false));
+    True(music.PlayPauseCommand.CanExecute(null), "toggle");
+    True(!music.NextCommand.CanExecute(null), "next unsupported");
+    music.PlayPauseCommand.Execute(null);
+    music.PreviousCommand.Execute(null);
+    music.NextCommand.Execute(null);
+    var wait = DateTime.UtcNow.AddSeconds(3);
+    while (controller.Calls.Count < 2 && DateTime.UtcNow < wait)
+    {
+        Thread.Sleep(10);
+    }
+
+    Equal("previous,toggle", string.Join(',', controller.Calls.Order()));
+});
+
+Test("media controls: seeking only follows a real jump and needs a seekable session", () =>
+{
+    var music = new MusicViewModel();
+    var controller = new FakeController();
+    music.AttachController(controller);
+    music.ApplyMedia(Snap(position: 50));
+    music.PositionSeconds = 50.4;     // the slider echoing the timer
+    music.PositionSeconds = 120;      // the user dragged
+    var wait = DateTime.UtcNow.AddSeconds(3);
+    while (controller.Calls.Count < 1 && DateTime.UtcNow < wait)
+    {
+        Thread.Sleep(10);
+    }
+
+    Equal("seek 120", string.Join(',', controller.Calls));
+    Equal("2:00", music.PositionText);
+    music.ApplyMedia(Snap(position: 50, seek: false));
+    music.PositionSeconds = 150;
+    Thread.Sleep(100);
+    Equal(1, controller.Calls.Count);
+    Equal("0:50", music.PositionText);
+});
+
+Test("LRC: stamps, several stamps per line, fractions of any length, tags and word stamps", () =>
+{
+    var doc = LrcParser.Parse("\uFEFF[ti:Judul]\n[ar:Artis]\n[00:01.5]a\n[00:02]b\n[00:03.123][00:09.5]c <00:03.50>d\n[length: 3:00]\n");
+    True(doc.IsSynced, "synced");
+    Equal("Judul", doc.Title);
+    Equal("Artis", doc.Artist);
+    Equal(4, doc.Lines.Count);
+    Equal(1.5, doc.Lines[0].Start.TotalSeconds);
+    Equal(3.123, doc.Lines[2].Start.TotalSeconds);
+    Equal("c d", doc.Lines[2].Text);
+    Equal(9.5, doc.Lines[3].Start.TotalSeconds);
+});
+
+Test("LRC: offset, out-of-order stamps and empty lines", () =>
+{
+    var doc = LrcParser.Parse("[offset:+500]\n[00:20.00]akhir\n[00:05.00]awal\n[00:10.00]\n[00:00.20]sangat awal\n");
+    Equal("sangat awal", doc.Lines[0].Text);
+    Equal(0.0, doc.Lines[0].Start.TotalSeconds);
+    Equal("awal", doc.Lines[1].Text);
+    Equal(4.5, doc.Lines[1].Start.TotalSeconds);
+    Equal("", doc.Lines[2].Text);
+    Equal("akhir", doc.Lines[3].Text);
+    True(doc.Lines.Zip(doc.Lines.Skip(1)).All(p => p.First.Start <= p.Second.Start), "ordered");
+});
+
+Test("LRC: empty, garbage and unsynchronised text never throw", () =>
+{
+    True(LrcParser.Parse(null).Lines.Count == 0, "null");
+    True(LrcParser.Parse("").Lines.Count == 0, "empty");
+    True(LrcParser.Parse("[xx:yy]nonsense\n[99999:00]x\n\u0000\u0001").Lines.Count == 0, "garbage");
+    var plain = LrcParser.Parse("baris satu\nbaris dua");
+    True(!plain.IsSynced && plain.Lines.Count == 0, "no stamps means not synchronised");
+    Equal(LrcParser.MaxLines, LrcParser.Parse(string.Concat(Enumerable.Range(0, 5000).Select(i => $"[{i / 60:00}:{i % 60:00}.00]x\n"))).Lines.Count);
+});
+
+Test("lyrics sync: the current and next line follow the position, and a seek back follows too", () =>
+{
+    var music = new MusicViewModel();
+    var tracks = new List<TrackInfo>();
+    music.TrackChanged += tracks.Add;
+    music.ApplyMedia(Snap(position: 0));
+    music.SetLyrics(tracks[0].Key, Found(Song));
+    Equal(-1, music.CurrentIndex);
+    Equal("", music.CurrentLine);
+    Equal("satu", music.NextLine == "" ? "" : "satu");
+    music.Advance(TimeSpan.FromSeconds(5.2));
+    Equal("satu", music.CurrentLine);
+    Equal("dua", music.NextLine);
+    music.Advance(TimeSpan.FromSeconds(5));
+    Equal("dua", music.CurrentLine);
+    music.Advance(TimeSpan.FromSeconds(20));
+    Equal("tiga", music.CurrentLine);
+    Equal("", music.NextLine);
+    music.ApplyMedia(Snap(position: 6));
+    Equal("satu", music.CurrentLine);
+    Equal(1, music.Rows.Count(r => r.IsCurrent));
+});
+
+Test("lyrics: unsynchronised or empty results become unavailable with the reason", () =>
+{
+    var music = new MusicViewModel();
+    var tracks = new List<TrackInfo>();
+    music.TrackChanged += tracks.Add;
+    music.ApplyMedia(Snap());
+    music.SetLyrics(tracks[0].Key, LyricsResult.Missing("src", "File LRC kosong"));
+    True(music.LyricsUnavailable && !music.HasLyrics, "unavailable");
+    Equal("File LRC kosong", music.LyricsMessage);
+    music.SetLyrics(tracks[0].Key, new LyricsResult(LyricsStatus.Found, LrcParser.Parse("tanpa waktu"), "src"));
+    True(music.LyricsUnavailable && !music.HasLyrics, "unsynchronised is not shown as synchronised lyrics");
+});
+
+string Temp(out DirectoryInfo directory)
+{
+    directory = Directory.CreateTempSubdirectory("nova-lrc-");
+    return directory.FullName;
+}
+
+Test("local lyrics: a folder is matched by name, indexed once, and a missing song is remembered", () =>
+{
+    var folder = Temp(out var directory);
+    try
+    {
+        File.WriteAllText(Path.Combine(folder, "Artis A - Lagu A.lrc"), Song);
+        File.WriteAllText(Path.Combine(folder, "Cuma Judul.lrc"), Song);
+        File.WriteAllText(Path.Combine(folder, "Rusak - Lagu.lrc"), "bukan lrc sama sekali");
+        File.WriteAllText(Path.Combine(folder, "Kosong - Lagu.lrc"), "");
+        var local = new LocalLrcProvider(() => folder, _ => null);
+        var service = new LyricsService([local]);
+        var a = WaitTask(service.GetAsync(new("Lagu A", "Artis A", "", TimeSpan.Zero)));
+        Equal(LyricsStatus.Found, a.Status);
+        Equal("Artis A - Lagu A.lrc", a.Source);
+        Equal(LyricsStatus.Found, WaitTask(service.GetAsync(new("cuma judul", "siapa saja", "", TimeSpan.Zero))).Status);
+        var bad = WaitTask(service.GetAsync(new("Lagu", "Rusak", "", TimeSpan.Zero)));
+        Equal(LyricsStatus.Unavailable, bad.Status);
+        True(bad.Message!.Contains("timestamp"), "reason for text without stamps");
+        True(WaitTask(service.GetAsync(new("Lagu", "Kosong", "", TimeSpan.Zero))).Status == LyricsStatus.Unavailable, "empty file");
+        var none = WaitTask(service.GetAsync(new("Tidak Ada", "Siapa", "", TimeSpan.Zero)));
+        Equal(LyricsStatus.Unavailable, none.Status);
+        var lookups = service.Lookups;
+        WaitTask(service.GetAsync(new("Tidak Ada", "Siapa", "", TimeSpan.Zero)));
+        WaitTask(service.GetAsync(new("Lagu A", "Artis A", "", TimeSpan.Zero)));
+        Equal(lookups, service.Lookups);
+        Equal(1, local.Scans);
+        WaitTask(service.GetAsync(new("Tidak Ada", "Siapa", "", TimeSpan.Zero), refresh: true));
+        Equal(lookups + 1, service.Lookups);
+    }
+    finally
+    {
+        directory.Delete(recursive: true);
+    }
+});
+
+T WaitTask<T>(Task<T> task) => task.GetAwaiter().GetResult();
+
+Test("local lyrics: a chosen file wins, a missing chosen file is reported, no folder means no lyrics", () =>
+{
+    var folder = Temp(out var directory);
+    try
+    {
+        var file = Path.Combine(folder, "pilihan.lrc");
+        File.WriteAllText(file, Song);
+        var map = new Dictionary<string, string> { [TrackInfo.KeyOf("Artis A", "Lagu A")] = file };
+        var local = new LocalLrcProvider(() => null, key => map.GetValueOrDefault(key));
+        Equal(LyricsStatus.Found, WaitTask(new LyricsService([local]).GetAsync(new("Lagu A", "Artis A", "", TimeSpan.Zero))).Status);
+        File.Delete(file);
+        var gone = WaitTask(new LyricsService([local]).GetAsync(new("Lagu A", "Artis A", "", TimeSpan.Zero)));
+        Equal(LyricsStatus.Unavailable, gone.Status);
+        True(gone.Message!.Contains("tidak ditemukan"), "message");
+        var nothing = WaitTask(new LyricsService([local]).GetAsync(new("Lain", "Artis", "", TimeSpan.Zero)));
+        Equal(LyricsStatus.Unavailable, nothing.Status);
+    }
+    finally
+    {
+        directory.Delete(recursive: true);
+    }
+});
+
+Test("lyrics providers are tried in order and a failing one does not stop the next", () =>
+{
+    var failing = new FakeProvider(_ => throw new IOException("disk"));
+    var empty = new FakeProvider(_ => Task.FromResult<LyricsResult?>(null));
+    var good = new FakeProvider(_ => Task.FromResult<LyricsResult?>(Found(Song, "baik")));
+    var result = WaitTask(new LyricsService([failing, empty, good]).GetAsync(new("x", "y", "", TimeSpan.Zero)));
+    Equal(LyricsStatus.Found, result.Status);
+    Equal("baik", result.Source);
+    var all = WaitTask(new LyricsService([failing, empty]).GetAsync(new("x", "y", "", TimeSpan.Zero)));
+    Equal(LyricsStatus.Unavailable, all.Status);
+});
+
+Test("lyrics coordinator: lookup on song change, once per song, cancelled answers are dropped", () =>
+{
+    var music = new MusicViewModel();
+    var gate = new TaskCompletionSource<LyricsResult?>();
+    var provider = new FakeProvider(q => q.Title == "Lagu A" ? gate.Task : Task.FromResult<LyricsResult?>(Found(Song, "B")));
+    var service = new LyricsService([provider]);
+    using var coordinator = new LyricsCoordinator(music, service);
+    music.ApplyMedia(Snap());                                   // A starts, answer pending
+    Equal(LyricsStatus.Searching, music.LyricsStatus);
+    music.ApplyMedia(Snap(title: "Lagu B", artist: "Artis B")); // B starts
+    WaitFor(coordinator.Idle);
+    Equal(LyricsStatus.Found, music.LyricsStatus);
+    Equal("B", music.LyricsSource);
+    gate.SetResult(Found("[00:01.00]salah", "A"));              // A's late answer
+    Thread.Sleep(50);
+    Equal("B", music.LyricsSource);
+    music.ApplyMedia(Snap(title: "Lagu B", artist: "Artis B", position: 40));
+    Equal(2, provider.Calls);
+    coordinator.Refresh();
+    WaitFor(coordinator.Idle);
+    Equal(3, provider.Calls);
+});
+
+Test("lyrics strip: only for a playing real song with synchronised lyrics, and the setting turns it off", () =>
+{
+    var vm = new IslandViewModel();
+    var tracks = new List<TrackInfo>();
+    vm.Music.TrackChanged += tracks.Add;
+    vm.Music.ApplyMedia(Snap());
+    True(!vm.ShowsLyricsStrip, "no lyrics yet");
+    vm.Music.SetLyrics(tracks[0].Key, Found(Song));
+    True(vm.ShowsLyricsStrip, "shown by itself");
+    Equal(CompactActivity.MusicLyrics, vm.Activity);
+    True(vm.Shape.Height > IslandGeometry.For(IslandState.Compact, CompactActivity.Music).Height, "grows downwards");
+    vm.Music.ApplyMedia(Snap(status: MediaStatus.Paused));
+    True(!vm.ShowsLyricsStrip, "hidden when paused");
+    Equal(CompactActivity.Music, vm.Activity);
+    vm.Music.ApplyMedia(Snap());
+    True(vm.ShowsLyricsStrip, "back when playing");
+    vm.Settings.ShowLyrics = false;
+    True(!vm.ShowsLyricsStrip, "hidden by the setting");
+    vm.Settings.ShowLyrics = true;
+    vm.Music.ApplyMedia(Snap(title: "Lagu B", artist: "B"));
+    True(!vm.ShowsLyricsStrip, "next song has no lyrics yet");
+    vm.Music.ApplyMedia(null);
+    Equal(CompactActivity.Idle, vm.Activity);
+});
+
+Test("lyrics strip: height follows font size and line count and the sample never opens it", () =>
+{
+    var one = LyricsLayout.StripHeight(LyricsLines.Current, 14);
+    var two = LyricsLayout.StripHeight(LyricsLines.CurrentAndNext, 14);
+    True(two > one && one > 0, "two lines are taller");
+    True(LyricsLayout.StripHeight(LyricsLines.Current, 20) > one, "bigger font is taller");
+    Equal(LyricsLayout.StripHeight(LyricsLines.Current, 20), LyricsLayout.StripHeight(LyricsLines.Current, 99));
+    var vm = new IslandViewModel();
+    vm.Music.StartPreviewCommand.Execute(null);
+    True(!vm.ShowsLyricsStrip, "sample data is not presented as automatic lyrics");
+    var tallest = IslandGeometry.For(IslandState.Compact, CompactActivity.MusicLyrics, 1.3, 700, LyricsLayout.StripHeight(LyricsLines.CurrentAndNext, 20));
+    True(tallest.Height + IslandGeometry.TopMargin + 48 < IslandGeometry.HostHeight, "fits the host window");
+    True(tallest.Width < IslandGeometry.HostWidth, "fits the host width");
+});
+
+Test("lyrics settings are clamped, saved and survive a reset of the appearance", () =>
+{
+    var settings = new AppSettings { LyricsFontSize = 99, LyricsOpacity = 0, LyricsFolder = "D:\\lirik", LyricsLines = LyricsLines.Current };
+    settings.LrcFiles = new() { ["a|b"] = "C:\\x.lrc" };
+    Equal(20.0, settings.LyricsFontSize);
+    Equal(0.3, settings.LyricsOpacity);
+    var path = Path.Combine(Path.GetTempPath(), $"nova-settings-{Guid.NewGuid():N}.json");
+    try
+    {
+        var store = new SettingsStore(path);
+        True(store.Save(settings), "saved");
+        var loaded = store.Load();
+        Equal("D:\\lirik", loaded.LyricsFolder);
+        Equal("C:\\x.lrc", loaded.LrcFiles["a|b"]);
+        Equal(LyricsLines.Current, loaded.LyricsLines);
+        loaded.ShowLyrics = false;
+        loaded.Reset();
+        True(loaded.ShowLyrics, "reset restores the toggle");
+        Equal("D:\\lirik", loaded.LyricsFolder);
+    }
+    finally
+    {
+        File.Delete(path);
+    }
+});
+
 Console.WriteLine($"{total - failures}/{total} passed");
 return failures == 0 ? 0 : 1;
+
+sealed class FakeController : IMediaController
+{
+    public List<string> Calls { get; } = [];
+
+    public Task<bool> TogglePlayPauseAsync() { lock (Calls) { Calls.Add("toggle"); } return Task.FromResult(true); }
+
+    public Task<bool> NextAsync() { lock (Calls) { Calls.Add("next"); } return Task.FromResult(true); }
+
+    public Task<bool> PreviousAsync() { lock (Calls) { Calls.Add("previous"); } return Task.FromResult(true); }
+
+    public Task<bool> SeekAsync(TimeSpan position) { lock (Calls) { Calls.Add($"seek {position.TotalSeconds:0}"); } return Task.FromResult(true); }
+}
+
+sealed class FakeProvider(Func<LyricsQuery, Task<LyricsResult?>> find) : ILyricsProvider
+{
+    public string Name => "fake";
+
+    public int Calls { get; private set; }
+
+    public Task<LyricsResult?> FindAsync(LyricsQuery query, CancellationToken cancellation)
+    {
+        Calls++;
+        return find(query);
+    }
+}

@@ -18,6 +18,7 @@
 
         <!-- Layer 2: what the pill shows. Never takes the mouse. -->
         <Grid IsHitTestVisible="False">
+            <Grid VerticalAlignment="Top" Height="{Binding PillRowHeight}">
             <Grid>
                 <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
 <DataTrigger Binding="{Binding Activity}" Value="Idle"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
@@ -65,14 +66,14 @@
 
             <Grid Margin="8,0,14,0">
                 <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
-<DataTrigger Binding="{Binding Activity}" Value="Music"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+<DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="116" /><ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1" />
                 <StackPanel Grid.Column="1" Margin="11,0,6,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="11" />
+                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel x:Name="Equalizer" Grid.Column="3" Orientation="Horizontal" Height="20" VerticalAlignment="Center" Margin="6,0,0,0">
                     <Rectangle Width="3" Height="8" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
@@ -95,10 +96,32 @@
             </Grid>
         </Grid>
 
+            <!-- Lyrics grow out of the pill downwards while a song with synchronised lyrics plays. -->
+            <Grid x:Name="LyricsStrip" VerticalAlignment="Bottom" Height="{Binding LyricsStripHeight}" Margin="22,0,22,2">
+                <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding Activity}" Value="MusicLyrics"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel x:Name="NowHost" RenderTransformOrigin="0.5,0.5">
+                        <StackPanel.RenderTransform><TranslateTransform x:Name="NowShift" /></StackPanel.RenderTransform>
+                        <TextBlock x:Name="LineNow" Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
+                                   FontSize="{Binding Settings.LyricsFontSize}" Foreground="White" TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel x:Name="NextHost">
+                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+<DataTrigger Binding="{Binding Settings.LyricsLines}" Value="Current"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <TextBlock x:Name="LineNext" Text="{Binding Music.NextLine}" Style="{StaticResource Text.Body}"
+                                   FontSize="{Binding Settings.LyricsFontSizeNext}" Opacity="{Binding Settings.LyricsOpacity}" Foreground="White"
+                                   TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
         <!-- Layer 3: player controls, only while music is active. -->
-        <Grid Margin="8,0,14,0">
+        <Grid Margin="8,0,14,0" VerticalAlignment="Top" Height="{Binding PillRowHeight}">
             <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
-<DataTrigger Binding="{Binding Activity}" Value="Music"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+<DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" /><ColumnDefinition Width="116" /><ColumnDefinition Width="40" />
             </Grid.ColumnDefinitions>
@@ -115,5 +138,15 @@
                 <Button x:Name="CompactNext" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15" Command="{Binding Music.NextCommand}" AutomationProperties.Name="Berikutnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Next}"><Path.LayoutTransform><ScaleTransform ScaleX="0.667" ScaleY="0.667" /></Path.LayoutTransform></Path></Button>
             </StackPanel>
         </Grid>
+
+        <!-- Layer 4: hide the automatic lyrics. -->
+        <Button x:Name="HideLyricsButton" Style="{StaticResource Button.Ghost}" Width="22" Height="22" Tag="11"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,6" Command="{Binding HideLyricsCommand}"
+                ToolTip="Sembunyikan lirik" AutomationProperties.Name="Sembunyikan lirik">
+            <Button.Visibility>
+                <Binding Path="ShowsLyricsStrip" Converter="{StaticResource Show}" />
+            </Button.Visibility>
+            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}"><Path.LayoutTransform><ScaleTransform ScaleX="0.5" ScaleY="0.5" /></Path.LayoutTransform></Path>
+        </Button>
     </Grid>
 </UserControl>

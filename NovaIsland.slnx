@@ -4,6 +4,7 @@
     <Project Path="src/NovaIsland.Core/NovaIsland.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MediaFixture/MediaFixture.csproj" />
     <Project Path="tests/NovaIsland.Core.Tests/NovaIsland.Core.Tests.csproj" />
   </Folder>
 </Solution>

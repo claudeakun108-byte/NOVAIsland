@@ -28,7 +28,7 @@ jobs:
 
       - name: Smoke test
         shell: pwsh
-        run: ./tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows/NovaIsland.exe
+        run: ./tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows10.0.19041.0/NovaIsland.exe -Fixture tests/MediaFixture/bin/Release/net10.0-windows10.0.19041.0/MediaFixture.exe
 
       - name: Upload screenshots and log
         if: always()

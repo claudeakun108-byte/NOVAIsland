@@ -34,7 +34,7 @@
     <Style TargetType="Grid">
         <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Music.IsPreview}" Value="False">
+            <DataTrigger Binding="{Binding Music.HasMedia}" Value="False">
                 <Setter Property="Visibility" Value="Visible" />
             </DataTrigger>
         </Style.Triggers>
@@ -58,19 +58,24 @@
     <Style TargetType="Grid">
         <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Music.IsPreview}" Value="True">
+            <DataTrigger Binding="{Binding Music.HasMedia}" Value="True">
                 <Setter Property="Visibility" Value="Visible" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
 </Grid.Style>
                         <Button Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowMusicCommand}"
-                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik contoh">
+                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik">
                             <DockPanel Margin="11,0,14,0">
                                 <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Music.Artwork}" />
                                 <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Pratinjau, bukan media asli" Style="{StaticResource Text.Muted}" />
+                                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                            <Setter Property="Text" Value="{Binding Music.Artist}" />
+                                            <Style.Triggers><DataTrigger Binding="{Binding Music.IsPreview}" Value="True"><Setter Property="Text" Value="Pratinjau, bukan media asli" /></DataTrigger></Style.Triggers>
+                                        </Style></TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </DockPanel>
                         </Button>

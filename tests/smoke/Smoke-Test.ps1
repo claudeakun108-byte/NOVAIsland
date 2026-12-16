@@ -4,7 +4,7 @@
   Do not touch the mouse or keyboard while it runs. It temporarily replaces your NOVA Island settings.
   Exit code 1 means a check failed.
 #>
-param([Parameter(Mandatory)][string]$Exe)
+param([Parameter(Mandatory)][string]$Exe, [string]$Fixture)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -349,6 +349,87 @@ try {
     Click 'TabGeneral'
     Click 'QuitButton'
     Check 'clean exit with live backdrop' ($script:app.WaitForExit(10000))
+
+    # ---- Real Windows media session: a fixture player publishes an SMTC session (no sound) ----
+    if ($Fixture -and (Test-Path $Fixture)) {
+        $lrcDir = New-Item -ItemType Directory -Force -Path (Join-Path $out 'lyrics')
+        $lines = 0..60 | ForEach-Object { '[{0:00}:{1:00}.00]Baris lirik nomor {2}' -f [math]::Floor($_ * 2 / 60), (($_ * 2) % 60), $_ }
+        Set-Content (Join-Path $lrcDir 'Fixture Artist - Fixture Song.lrc') $lines -Encoding UTF8
+        $art = Join-Path $out 'fixture-art.png'
+        $bmp = [System.Drawing.Bitmap]::new(300, 300); $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $brush = [System.Drawing.Drawing2D.LinearGradientBrush]::new([System.Drawing.Point]::new(0,0), [System.Drawing.Point]::new(300,300), [System.Drawing.Color]::FromArgb(255,20,170,120), [System.Drawing.Color]::FromArgb(255,10,60,90))
+        $g.FillRectangle($brush, 0, 0, 300, 300); $g.Dispose(); $bmp.Save($art, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+        Set-Content $settings (@{ LyricsFolder = $lrcDir.FullName } | ConvertTo-Json)
+        $fixtureLog = Join-Path $out 'fixture.log'
+        Remove-Item $fixtureLog -ErrorAction SilentlyContinue
+
+        $script:app = Start-Process $Exe -PassThru
+        Start-Sleep -Seconds 4
+        Check 'no media session: the pill stays idle' ((Count-Log 'Media: Playing') -eq 0)
+        $psi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $Fixture).Path, "`"$((Resolve-Path $art).Path)`" `"$((Join-Path (Resolve-Path $out).Path 'fixture.log'))`"")
+        $psi.RedirectStandardInput = $true; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+        $player = [System.Diagnostics.Process]::Start($psi)
+        function Send([string]$command) { $player.StandardInput.WriteLine($command); $player.StandardInput.Flush(); Start-Sleep -Milliseconds 1500 }
+        function Wait-Log([string]$text, [int]$seconds = 15) {
+            $until = [DateTime]::UtcNow.AddSeconds($seconds)
+            while ([DateTime]::UtcNow -lt $until -and (Count-Log $text) -eq 0) { Start-Sleep -Milliseconds 300 }
+            (Count-Log $text) -ge 1
+        }
+        try {
+            $readyBy = [DateTime]::UtcNow.AddSeconds(15); while ([DateTime]::UtcNow -lt $readyBy -and -not ((Test-Path $fixtureLog) -and ((Get-Content $fixtureLog -Raw) -match 'ready'))) { Start-Sleep -Milliseconds 300 }
+            Check 'fixture publishes a Windows media session' ((Test-Path $fixtureLog) -and ((Get-Content $fixtureLog -Raw) -match 'ready'))
+            Check 'WINDOWS MEDIA SESSION: music is detected automatically' (Wait-Log 'Media: Playing / Music')
+            Check 'WINDOWS MEDIA SESSION: title and artist are read' ((Count-Log 'Fixture Song - Fixture Artist') -ge 1)
+            Start-Sleep -Seconds 3
+            Check 'LRC FILE FROM A FOLDER: lyrics appear automatically under the pill' ($null -ne (Find-Element 'HideLyricsButton'))
+            $first = (Find-Element 'LineNow').Current.Name
+            Shot '17-music-active-lyrics-visible'
+            Start-Sleep -Seconds 5
+            $later = (Find-Element 'LineNow').Current.Name
+            Check "lyrics follow the timestamps ('$first' -> '$later')" ($first -like 'Baris lirik*' -and $later -like 'Baris lirik*' -and $first -ne $later)
+
+            Click 'CompactPlay'
+            Check 'play/pause button reaches the player' ((Test-Path $fixtureLog) -and ((Get-Content $fixtureLog -Raw) -match 'pressed Pause'))
+            Start-Sleep -Seconds 2
+            Check 'lyrics fold away when the music is paused' ($null -eq (Find-Element 'HideLyricsButton'))
+            Shot '18-music-paused-lyrics-hidden'
+            Click 'CompactPlay'
+            Check 'play button resumes and lyrics return' ((Get-Content $fixtureLog -Raw) -match 'pressed Play' -and $null -ne (Find-Element 'HideLyricsButton'))
+
+            Click 'HideLyricsButton'
+            Start-Sleep -Seconds 1
+            Check 'hide lyrics button turns them off and saves it' ($null -eq (Find-Element 'HideLyricsButton') -and (Saved) -match '"ShowLyrics": false')
+            Shot '19-lyrics-hidden-by-user'
+
+            Click 'CompactNext'
+            Check 'next button reaches the player' ((Get-Content $fixtureLog -Raw) -match 'pressed Next')
+            Check 'song change is picked up' (Wait-Log 'Fixture Song Two - Fixture Artist')
+            Click 'CompactButton'
+            Click 'NavMusic'
+            Shot '20-music-page-live'
+            Click 'LyricsButton'
+            Check 'LYRICS UNAVAILABLE: a song without a file offers to load one' ($null -ne (Find-Element 'LoadLrcButton'))
+            Shot '21-lyrics-unavailable'
+            Click-Outside
+
+            Send 'stop'
+            Check 'stopped media returns the pill to idle' (Wait-Log 'Media: ignored Stopped')
+            Send 'quit'
+        }
+        finally {
+            if (-not $player.HasExited) { Stop-Process -Id $player.Id -Force }
+        }
+        Check 'closed player: pill is idle and the app keeps running' (-not $script:app.HasExited)
+        Click 'CompactButton'
+        Click 'NavSettings'
+        Click 'TabMusic'
+        Shot '22-settings-music'
+        Click 'TabGeneral'
+        Click 'QuitButton'
+        Check 'clean exit with the media session' ($script:app.WaitForExit(10000))
+        if (Test-Path $fixtureLog) { Copy-Item $fixtureLog $out -ErrorAction SilentlyContinue; Write-Host '--- fixture.log ---'; Get-Content $fixtureLog }
+    }
+    else { Write-Host 'SKIPPED: media fixture not built; real media session not tested' }
 
     Check 'no errors in the log' ((Count-Log '[ERROR]') -eq 0)
 
