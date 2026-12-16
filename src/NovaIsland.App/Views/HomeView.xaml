@@ -1,0 +1,132 @@
+<UserControl x:Class="NovaIsland.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             xmlns:island="clr-namespace:NovaIsland.Core.Island;assembly=NovaIsland.Core"
+             Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </UserControl.Resources>
+    <Grid Margin="22,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="300" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="2,0,0,8">
+                <TextBlock Text="{Binding Time}" Style="{StaticResource Text.Title}" FontSize="60" FontWeight="Light"
+                           Margin="0,-12,0,-6" />
+                <TextBlock Text="{Binding LongDate}" Style="{StaticResource Text.Muted}" FontSize="14" />
+                <Border Style="{StaticResource Card}" CornerRadius="12" Height="24" Padding="10,0" HorizontalAlignment="Left" Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Status.BatteryText}" Style="{StaticResource Text.Body}" FontSize="12" />
+                        <TextBlock Text="{Binding Greeting}" Style="{StaticResource Text.Muted}" FontSize="12" Margin="10,0,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <Grid>
+                    <Grid>
+                        <Grid.Style>
+    <Style TargetType="Grid">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Music.IsPreview}" Value="False">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</Grid.Style>
+                        <Button x:Name="HomeMusic" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowMusicCommand}"
+        HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik">
+    <DockPanel Margin="12,0,14,0">
+        <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Music}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+        </Border>
+        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Musik" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource Text.Muted}" Text="Belum ada media" />
+        </StackPanel>
+    </DockPanel>
+</Button>
+                    </Grid>
+                    <Grid>
+                        <Grid.Style>
+    <Style TargetType="Grid">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Music.IsPreview}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</Grid.Style>
+                        <Button Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowMusicCommand}"
+                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik contoh">
+                            <DockPanel Margin="11,0,14,0">
+                                <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Music.Artwork}" />
+                                <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                    <TextBlock Text="Pratinjau, bukan media asli" Style="{StaticResource Text.Muted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                    <Grid>
+                        <Grid.Style>
+    <Style TargetType="Grid">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Prayer.IsPreview}" Value="False">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</Grid.Style>
+                        <Button x:Name="HomePrayer" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowPrayerCommand}"
+        HorizontalContentAlignment="Stretch" AutomationProperties.Name="Salat">
+    <DockPanel Margin="12,0,14,0">
+        <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Mosque}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+        </Border>
+        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Salat" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource Text.Muted}" Text="Lokasi belum diatur" />
+        </StackPanel>
+    </DockPanel>
+</Button>
+                    </Grid>
+                    <Grid>
+                        <Grid.Style>
+    <Style TargetType="Grid">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Prayer.IsPreview}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</Grid.Style>
+                        <Button x:Name="HomePrayerPreview" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowPrayerCommand}"
+        HorizontalContentAlignment="Stretch" AutomationProperties.Name="Jadwal contoh">
+    <DockPanel Margin="12,0,14,0">
+        <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Mosque}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.833" ScaleY="0.833" /></Path.LayoutTransform></Path>
+        </Border>
+        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Jadwal contoh" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource Text.Muted}" Text="{Binding Prayer.Countdown}" />
+        </StackPanel>
+    </DockPanel>
+</Button>
+                    </Grid>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

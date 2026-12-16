@@ -1,0 +1,174 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NovaIsland.Core.Mvvm;
+using NovaIsland.Core.Theming;
+
+namespace NovaIsland.Core.Settings;
+
+public enum IslandPosition
+{
+    /// <summary>Top centre, attached to the top edge like part of the bezel.</summary>
+    Integrated,
+
+    /// <summary>Top centre, floating a little below the edge.</summary>
+    Center,
+
+    Left,
+
+    Right,
+
+    /// <summary>Top centre moved sideways by <see cref="AppSettings.HorizontalOffset"/>.</summary>
+    Custom,
+}
+
+public sealed class AppSettings : ObservableObject
+{
+    private BackgroundSource _source = BackgroundSource.Wallpaper;
+    private string _preset = "Aurora";
+    private string? _imagePath;
+    private string _backgroundColor = "#4A5A8C";
+    private string _accentColor = "auto";
+    private double _transparency = 0.5;
+    private double _blur = 0.6;
+    private double _overlay = 0.3;
+    private double _border = 0.5;
+    private double _highlight = 0.55;
+    private double _shadow = 0.5;
+    private double _animationSpeed = 1;
+    private double _motion = 0.5;
+    private bool _reducedMotion;
+    private double _compactScale = 1;
+    private double _expandedWidth = 620;
+    private IslandPosition _position = IslandPosition.Integrated;
+    private double _verticalOffset;
+    private double _horizontalOffset;
+    private string? _monitor;
+    private bool _hideInFullScreen = true;
+    private bool _notifications = true;
+
+    public BackgroundSource Source { get => _source; set => Set(ref _source, Known(value)); }
+
+    public string Preset { get => _preset; set => Set(ref _preset, ThemeBuilder.Find(value).Name); }
+
+    /// <summary>Full path of the user's picture, used when <see cref="Source"/> is Image.</summary>
+    public string? ImagePath { get => _imagePath; set => Set(ref _imagePath, value); }
+
+    public string BackgroundColor { get => _backgroundColor; set => Set(ref _backgroundColor, value ?? "#4A5A8C"); }
+
+    /// <summary>"auto" follows the background; otherwise a "#RRGGBB" colour.</summary>
+    public string AccentColor { get => _accentColor; set => Set(ref _accentColor, value ?? "auto"); }
+
+    public double Transparency { get => _transparency; set => Set(ref _transparency, Unit(value)); }
+
+    public double Blur { get => _blur; set => Set(ref _blur, Unit(value)); }
+
+    /// <summary>Extra darkening over the picture; the readable minimum is always kept.</summary>
+    public double Overlay { get => _overlay; set => Set(ref _overlay, Unit(value)); }
+
+    public double Border { get => _border; set => Set(ref _border, Unit(value)); }
+
+    public double Highlight { get => _highlight; set => Set(ref _highlight, Unit(value)); }
+
+    public double Shadow { get => _shadow; set => Set(ref _shadow, Unit(value)); }
+
+    public double AnimationSpeed { get => _animationSpeed; set => Set(ref _animationSpeed, Math.Clamp(value, 0.5, 2)); }
+
+    public double Motion { get => _motion; set => Set(ref _motion, Unit(value)); }
+
+    public bool ReducedMotion { get => _reducedMotion; set => Set(ref _reducedMotion, value); }
+
+    public double CompactScale { get => _compactScale; set => Set(ref _compactScale, Math.Clamp(value, 0.85, 1.3)); }
+
+    public double ExpandedWidth { get => _expandedWidth; set => Set(ref _expandedWidth, Math.Clamp(value, 580, 700)); }
+
+    public IslandPosition Position { get => _position; set => Set(ref _position, Known(value)); }
+
+    /// <summary>Distance from the top edge, in device-independent pixels (0-48).</summary>
+    public double VerticalOffset { get => _verticalOffset; set => Set(ref _verticalOffset, Math.Clamp(double.IsNaN(value) ? 0 : value, 0, 48)); }
+
+    /// <summary>Sideways shift from the centre for the Custom position (-400 to 400).</summary>
+    public double HorizontalOffset { get => _horizontalOffset; set => Set(ref _horizontalOffset, Math.Clamp(double.IsNaN(value) ? 0 : value, -400, 400)); }
+
+    public string? Monitor { get => _monitor; set => Set(ref _monitor, value); }
+
+    public bool HideInFullScreen { get => _hideInFullScreen; set => Set(ref _hideInFullScreen, value); }
+
+    public bool Notifications { get => _notifications; set => Set(ref _notifications, value); }
+
+    /// <summary>The material for the chosen source. <paramref name="backdrop"/> describes the picture behind it.</summary>
+    public Theme ResolveTheme(BackdropInfo backdrop)
+    {
+        var preset = ThemeBuilder.Find(Preset);
+        var (accent, tint) = Source switch
+        {
+            BackgroundSource.Preset => (preset.Accent, preset.Tint),
+            BackgroundSource.Color => ThemeBuilder.FromSource(Rgb.Parse(BackgroundColor, preset.Tint)),
+            _ when backdrop.Dominant is { } colour => ThemeBuilder.FromSource(colour),
+            _ => (preset.Accent, preset.Tint),
+        };
+        if (!AccentColor.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            accent = Rgb.Parse(AccentColor, accent);
+        }
+
+        var luminance = Source == BackgroundSource.Color
+            ? Rgb.Parse(BackgroundColor, preset.Tint).Luminance
+            : backdrop.Luminance;
+        return ThemeBuilder.Build(accent, tint, Transparency, Overlay, luminance, Border, Highlight, Shadow);
+    }
+
+    /// <summary>Restores every setting; each change is announced like a user edit.</summary>
+    public void Reset()
+    {
+        var defaults = new AppSettings();
+        foreach (var property in typeof(AppSettings).GetProperties().Where(p => p.CanWrite))
+        {
+            property.SetValue(this, property.GetValue(defaults));
+        }
+    }
+
+    private static double Unit(double value) => double.IsNaN(value) ? 0 : Math.Clamp(value, 0, 1);
+
+    private static T Known<T>(T value) where T : struct, Enum => Enum.IsDefined(value) ? value : default;
+}
+
+/// <summary>Settings as a small JSON file. A missing or damaged file gives the defaults.</summary>
+public sealed class SettingsStore(string path)
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public AppSettings Load()
+    {
+        try
+        {
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? new()
+                : new();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new();
+        }
+    }
+
+    /// <returns>False when the file could not be written.</returns>
+    public bool Save(AppSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            var temporary = path + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
+            File.Move(temporary, path, overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}
