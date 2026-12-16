@@ -211,6 +211,12 @@ public partial class IslandWindow : Window
 
         switch (message)
         {
+            // No non-client area at all: the whole window is the island's canvas, so the top of the
+            // island really is the top of the screen. Some systems reserve a caption-sized strip here
+            // even for borderless windows, which would push the pill down.
+            case 0x0083 when wParam != IntPtr.Zero: // WM_NCCALCSIZE
+                handled = true;
+                return IntPtr.Zero;
             case NativeMethods.WmMouseActivate when !_keyboardMode:
                 handled = true;
                 return new IntPtr(NativeMethods.MaNoActivate);
