@@ -768,6 +768,7 @@ public partial class IslandWindow : Window
             monitor.Dpi, _viewModel.Settings.Position, _viewModel.Settings.HorizontalOffset);
         NativeMethods.SetWindowPos(_source.Handle, NativeMethods.HwndTopMost,
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
+        _log.Info($"Placed {_viewModel.Settings.Position} at {bounds.Left},{bounds.Top} {bounds.Width}x{bounds.Height} dpi {monitor.Dpi}, inset {Placement.TopInset(_viewModel.Settings.Position, _viewModel.Settings.VerticalOffset)}, island top {View.IslandTop:0.#}");
         UpdateBackdrop(CurrentBackground());
     }
 

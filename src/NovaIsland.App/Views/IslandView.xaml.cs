@@ -128,6 +128,9 @@ public partial class IslandView : UserControl
         Resources[key] = brush;
     }
 
+    /// <summary>Distance of the island's top edge from the top of the host window, as laid out.</summary>
+    public double IslandTop => Island.TranslatePoint(new Point(0, 0), this).Y;
+
     /// <summary>Places the island inside the host window: side, and the gap to the top edge.</summary>
     public void SetPosition(IslandPosition position, double verticalOffset)
     {

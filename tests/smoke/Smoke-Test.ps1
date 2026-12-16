@@ -213,6 +213,8 @@ try {
     $integratedTop = Top-Of 'CompactButton'
     $win = [System.Windows.Automation.AutomationElement]::FromHandle([Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')).Current.BoundingRectangle
     $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $placed = (Select-String -Path $log -SimpleMatch 'Placed ' | Select-Object -Last 1).Line
+    Check "placement log: $placed" $true
     Check "integrated pill touches the top edge (pill $integratedTop, window $([int]$win.Y), work area $($work.Y))" ($integratedTop -ge $work.Y -and $integratedTop -le $work.Y + 2)
     Shot '14-compact-integrated'
 
