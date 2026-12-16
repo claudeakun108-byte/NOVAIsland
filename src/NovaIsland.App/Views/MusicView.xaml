@@ -74,7 +74,7 @@
                 </DockPanel>
                 <TextBlock x:Name="TrackTitle" Text="{Binding Music.Title}" Style="{StaticResource Text.Title}" FontSize="26" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Music.Title}" />
                 <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Music.Artist}" />
-                <TextBlock x:Name="PanelLyric" Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Body}" FontSize="13" Foreground="{DynamicResource Music.Accent}"
+                <TextBlock x:Name="PanelLyric" Text="{Binding Music.CurrentLine}" FontSize="13" Foreground="{DynamicResource Music.Accent}"
                            TextTrimming="CharacterEllipsis" Margin="0,5,0,0" Height="18">
                     <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}"><Setter Property="Visibility" Value="Hidden" /><Style.Triggers>
 <DataTrigger Binding="{Binding PanelLyrics}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
