@@ -295,6 +295,9 @@ public partial class IslandWindow : Window
         {
             _wasExpanded = _viewModel.IsExpanded;
             _log.Info(_wasExpanded ? "Island expanded" : "Island collapsed");
+            var trace = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            trace.Tick += (_, _) => { trace.Stop(); _log.Info($"Layout settled {View.Describe()}"); };
+            trace.Start();
             if (_wasExpanded)
             {
                 if (!_outsideClick.Start())
