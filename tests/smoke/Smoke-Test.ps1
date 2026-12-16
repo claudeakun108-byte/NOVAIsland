@@ -376,7 +376,8 @@ try {
             (Count-Log $text) -ge 1
         }
         try {
-            Check 'fixture publishes a Windows media session' (Test-Path $fixtureLog)
+            $readyBy = [DateTime]::UtcNow.AddSeconds(15); while ([DateTime]::UtcNow -lt $readyBy -and -not ((Test-Path $fixtureLog) -and ((Get-Content $fixtureLog -Raw) -match 'ready'))) { Start-Sleep -Milliseconds 300 }
+            Check 'fixture publishes a Windows media session' ((Test-Path $fixtureLog) -and ((Get-Content $fixtureLog -Raw) -match 'ready'))
             Check 'WINDOWS MEDIA SESSION: music is detected automatically' (Wait-Log 'Media: Playing / Music')
             Check 'WINDOWS MEDIA SESSION: title and artist are read' ((Count-Log 'Fixture Song - Fixture Artist') -ge 1)
             Start-Sleep -Seconds 3
