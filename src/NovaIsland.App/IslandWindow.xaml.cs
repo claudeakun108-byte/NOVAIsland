@@ -304,7 +304,7 @@ public partial class IslandWindow : Window
             var trace = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
             trace.Tick += (_, _) => { trace.Stop(); if (_source is null) { return; } NativeMethods.GetWindowRect(_source.Handle, out var rect);
                 var onScreen = View.Compact.PointToScreen(new Point(0, 0));
-                _log.Info($"Layout settled {View.Describe()}, window {rect.Left},{rect.Top} {rect.Right - rect.Left}x{rect.Bottom - rect.Top}, compact on screen {onScreen.X:0},{onScreen.Y:0}, screen {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight}"); };
+                _log.Info($"Layout settled {View.Describe()}, window {rect.Left},{rect.Top} {rect.Right - rect.Left}x{rect.Bottom - rect.Top}, compact on screen {onScreen.X:0},{onScreen.Y:0}, screen {SystemParameters.PrimaryScreenWidth}x{SystemParameters.PrimaryScreenHeight}, view on screen {View.PointToScreen(new Point(0, 0)).Y:0}, view {View.ActualHeight:0}, win {ActualHeight:0} top {Top:0.#} content {((FrameworkElement)Content).ActualHeight:0}, hdpi {VisualTreeHelper.GetDpi(this).DpiScaleY}"); };
             trace.Start();
             if (_wasExpanded)
             {
