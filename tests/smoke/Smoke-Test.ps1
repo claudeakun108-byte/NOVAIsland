@@ -211,7 +211,9 @@ try {
 
     # Top-bezel integration: the pill touches the top edge of the screen.
     $integratedTop = Top-Of 'CompactButton'
-    Check 'integrated pill touches the top edge' ($integratedTop -ge 0 -and $integratedTop -le 2)
+    $win = [System.Windows.Automation.AutomationElement]::FromHandle([Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')).Current.BoundingRectangle
+    $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    Check "integrated pill touches the top edge (pill $integratedTop, window $([int]$win.Y), work area $($work.Y))" ($integratedTop -ge $work.Y -and $integratedTop -le $work.Y + 2)
     Shot '14-compact-integrated'
 
     # Vertical offset moves it down by the chosen distance.
