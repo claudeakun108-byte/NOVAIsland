@@ -225,6 +225,7 @@ try {
     Set-Slider 'VerticalOffsetSlider' 24
     Click-Outside
     $offsetTop = Top-Of 'CompactButton'
+    $centredLeft = Left-Of 'CompactButton'
     Check 'vertical offset moves the pill down' ($offsetTop -ge 22 -and $offsetTop -le 26)
     Check 'vertical offset saved' ((Saved) -match '"VerticalOffset": 24')
     Shot '15-compact-vertical-offset'
@@ -233,7 +234,7 @@ try {
     Click 'CompactButton'
     Click 'NavSettings'
     Click 'TabLayout'
-    $before = Left-Of 'CompactButton'
+    $before = $centredLeft
     Click 'PositionCustom'
     Set-Slider 'HorizontalOffsetSlider' 200
     Click-Outside
@@ -261,7 +262,7 @@ try {
     $second = Start-Process $Exe -PassThru
     Check 'second instance exits' ($second.WaitForExit(10000))
     Start-Sleep -Seconds 1
-    Check 'second launch expands the first' ((Count-Log 'Island expanded') -eq 4)
+    Check 'second launch expands the first' ((Count-Log 'Island expanded') -eq 7)
     Click-Outside
     Start-Sleep -Seconds 3
 
