@@ -107,6 +107,9 @@ public sealed class IslandViewModel : ObservableObject
     /// <summary>Lyrics take the place of the title inside the closed pill.</summary>
     public bool LyricsInside => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Inside;
 
+    /// <summary>The current line is shown on the expanded music page and Home, wherever the closed pill shows lyrics.</summary>
+    public bool PanelLyrics => Settings.ShowLyrics && Music.IsLive && Music.HasLyrics;
+
     private bool LyricsReady => Settings.ShowLyrics && Music.IsLive && Music.IsPlaying && Music.HasLyrics;
 
     public IslandMetrics Metrics => new(Settings.ClosedWidth, Settings.ClosedHeight, Settings.ExpandedHeight, Settings.CornerCurve);
@@ -135,6 +138,7 @@ public sealed class IslandViewModel : ObservableObject
     {
         Raise(nameof(Closed));
         Raise(nameof(LyricsInside));
+        Raise(nameof(PanelLyrics));
         Raise(nameof(IdleClock));
         Raise(nameof(PillRowHeight));
         var activity = Activity;

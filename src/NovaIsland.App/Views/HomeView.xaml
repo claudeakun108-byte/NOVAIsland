@@ -64,21 +64,39 @@
         </Style.Triggers>
     </Style>
 </Grid.Style>
-                        <Button Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowMusicCommand}"
-                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik">
-                            <DockPanel Margin="11,0,14,0">
-                                <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource Music.Artwork}" />
-                                <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <Grid x:Name="HomeMusicCard" Height="118">
+                            <Border Style="{StaticResource Card}" CornerRadius="20" />
+                            <Button x:Name="HomeMusicOpen" Style="{StaticResource Button.Base}" Tag="20" Command="{Binding ShowMusicCommand}" AutomationProperties.Name="Buka musik" />
+                            <Grid Margin="12,10,12,0" VerticalAlignment="Top" IsHitTestVisible="False">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Border Width="56" Height="56" CornerRadius="16" Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1" />
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock TextTrimming="CharacterEllipsis">
                                         <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                             <Setter Property="Text" Value="{Binding Music.Artist}" />
                                             <Style.Triggers><DataTrigger Binding="{Binding Music.IsPreview}" Value="True"><Setter Property="Text" Value="Pratinjau, bukan media asli" /></DataTrigger></Style.Triggers>
                                         </Style></TextBlock.Style>
                                     </TextBlock>
+                                    <TextBlock x:Name="HomeLyric" Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Body}" FontSize="12" Foreground="{DynamicResource Music.Accent}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,3,0,0" Height="16">
+                                        <TextBlock.Visibility><Binding Path="PanelLyrics" Converter="{StaticResource Show}" /></TextBlock.Visibility>
+                                    </TextBlock>
                                 </StackPanel>
-                            </DockPanel>
-                        </Button>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                <Button x:Name="HomePrevious" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15" Command="{Binding Music.PreviousCommand}" AutomationProperties.Name="Sebelumnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Previous}"><Path.LayoutTransform><ScaleTransform ScaleX="0.75" ScaleY="0.75" /></Path.LayoutTransform></Path></Button>
+                                <Button x:Name="HomePlay" Style="{StaticResource Button.Ghost}" Width="34" Height="34" Tag="17" Margin="6,0" Background="#26FFFFFF" BorderBrush="#33FFFFFF" Command="{Binding Music.PlayPauseCommand}" AutomationProperties.Name="Putar atau jeda">
+                                    <Grid>
+                                        <Path Data="{StaticResource Icon.Pause}" Fill="{StaticResource Glass.Text}" Width="24" Height="24" Visibility="{Binding Music.IsPlaying, Converter={StaticResource Show}}"><Path.LayoutTransform><ScaleTransform ScaleX="0.6" ScaleY="0.6" /></Path.LayoutTransform></Path>
+                                        <Path Data="{StaticResource Icon.Play}" Fill="{StaticResource Glass.Text}" Width="24" Height="24"><Path.LayoutTransform><ScaleTransform ScaleX="0.6" ScaleY="0.6" /></Path.LayoutTransform>
+                                            <Path.Style><Style TargetType="Path"><Style.Triggers><DataTrigger Binding="{Binding Music.IsPlaying}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Path.Style>
+                                        </Path>
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="HomeNext" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15" Command="{Binding Music.NextCommand}" AutomationProperties.Name="Berikutnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Next}"><Path.LayoutTransform><ScaleTransform ScaleX="0.75" ScaleY="0.75" /></Path.LayoutTransform></Path></Button>
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Grid>
                 <Grid Margin="0,8,0,0">

@@ -396,16 +396,37 @@ try {
             Click 'CompactPlay'
             Check 'play button resumes and lyrics return' ((Get-Content $fixtureLog -Raw) -match 'pressed Play' -and $null -ne (Find-Element 'HideLyricsButton'))
 
+            # Closed-pill lyrics placement: Inside replaces the title with the current line.
+            Click 'CompactButton'
+            Click 'NavSettings'
+            Click 'TabMusic'
+            Click 'LyricsInside'
+            Check 'lyrics placement Inside is saved' ((Saved) -match '"LyricsPlacement": "Inside"')
+            Click-Outside
+            Start-Sleep -Seconds 2
+            $inside = Find-Element 'InsideLine'
+            Check 'lyrics inside the pill: no strip, the current line replaces the title' ($null -eq (Find-Element 'HideLyricsButton') -and $null -ne $inside -and $inside.Current.Name -like 'Baris lirik*')
+            Shot '23-closed-lyrics-inside'
+            Click 'CompactButton'
+            Check 'Home shows the music card with a lyric preview' ($null -ne (Find-Element 'HomeMusicCard') -and $null -ne (Find-Element 'HomeLyric'))
+            Shot '24-home-music'
+            Click 'NavSettings'
+            Click 'TabMusic'
+            Click 'LyricsBelow'
+            Click-Outside
+            Start-Sleep -Seconds 2
+
             Click 'HideLyricsButton'
             Start-Sleep -Seconds 1
             Check 'hide lyrics button turns them off and saves it' ($null -eq (Find-Element 'HideLyricsButton') -and (Saved) -match '"ShowLyrics": false')
             Shot '19-lyrics-hidden-by-user'
 
-            Click 'CompactNext'
-            Check 'next button reaches the player' ((Get-Content $fixtureLog -Raw) -match 'pressed Next')
-            Check 'song change is picked up' (Wait-Log 'Fixture Song Two - Fixture Artist')
             Click 'CompactButton'
             Click 'NavMusic'
+            Click 'NextButton'
+            Check 'next button reaches the player' ((Get-Content $fixtureLog -Raw) -match 'pressed Next')
+            Check 'song change is picked up' (Wait-Log 'Fixture Song Two - Fixture Artist')
+            Start-Sleep -Seconds 1
             Shot '20-music-page-live'
             Click 'LyricsButton'
             Check 'LYRICS UNAVAILABLE: a song without a file offers to load one' ($null -ne (Find-Element 'LoadLrcButton'))
@@ -424,6 +445,20 @@ try {
         Click 'NavSettings'
         Click 'TabMusic'
         Shot '22-settings-music'
+        Click 'ShowClockToggle'
+        Check 'closed-pill clock option is saved' ((Saved) -match '"ShowClock": false')
+        Click 'TabSize'
+        Shot '25-settings-size'
+        Set-Slider 'ClosedWidthSlider' 300
+        Set-Slider 'ExpandedHeightSlider' 280
+        Check 'size options are saved' ((Saved) -match '"ClosedWidth": 300' -and (Get-Content $settings -Raw) -match '"ExpandedHeight": 280')
+        Click 'TabGlass'
+        Set-Slider 'GlassIntensitySlider' 1.4
+        Shot '26-settings-glass-intensity'
+        Check 'glass intensity is saved' ((Saved) -match '"GlassIntensity": 1.4')
+        Click 'TabBackground'
+        Click 'ResetButton'
+        Check 'Restore Defaults brings the new options back' ((Saved) -match '"ClosedWidth": 200' -and (Get-Content $settings -Raw) -match '"ShowClock": true' -and (Get-Content $settings -Raw) -match '"GlassIntensity": 1[,\r\n]')
         Click 'TabGeneral'
         Click 'QuitButton'
         Check 'clean exit with the media session' ($script:app.WaitForExit(10000))

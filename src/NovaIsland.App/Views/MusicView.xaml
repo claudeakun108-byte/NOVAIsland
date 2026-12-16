@@ -52,7 +52,8 @@
                 <ColumnDefinition Width="180" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Grid Width="180" Height="180" VerticalAlignment="Center" Margin="0,0,0,0">
+            <Grid x:Name="ArtHost" Width="180" Height="180" VerticalAlignment="Center" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="ArtScale" /></Grid.RenderTransform>
                 <Ellipse Fill="{DynamicResource Music.Glow}" Margin="-26" IsHitTestVisible="False" />
                 <Border CornerRadius="26" Style="{StaticResource Card}">
                     <Viewbox Width="52" Height="52"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Music}" Stroke="{StaticResource Glass.TextFaint}" /></Viewbox>
@@ -73,6 +74,11 @@
                 </DockPanel>
                 <TextBlock x:Name="TrackTitle" Text="{Binding Music.Title}" Style="{StaticResource Text.Title}" FontSize="26" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Music.Title}" />
                 <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Music.Artist}" />
+                <TextBlock x:Name="PanelLyric" Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Body}" FontSize="13" Foreground="{DynamicResource Music.Accent}"
+                           TextTrimming="CharacterEllipsis" Margin="0,5,0,0" Height="18">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}"><Setter Property="Visibility" Value="Hidden" /><Style.Triggers>
+<DataTrigger Binding="{Binding PanelLyrics}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
                 <Slider Style="{StaticResource Slider.Music}" Margin="0,10,0,2" IsEnabled="{Binding Music.CanSeek}" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}"
                         Value="{Binding Music.PositionSeconds, Mode=TwoWay}" AutomationProperties.Name="Posisi lagu" />
                 <DockPanel LastChildFill="False">
