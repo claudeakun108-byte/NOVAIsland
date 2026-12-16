@@ -220,6 +220,7 @@ try {
 
     # Vertical offset moves it down by the chosen distance.
     Click 'CompactButton'
+    Click 'NavSettings'
     Click 'TabLayout'
     Set-Slider 'VerticalOffsetSlider' 24
     Click-Outside
@@ -230,6 +231,7 @@ try {
 
     # Custom position with a horizontal shift.
     Click 'CompactButton'
+    Click 'NavSettings'
     Click 'TabLayout'
     $before = Left-Of 'CompactButton'
     Click 'PositionCustom'
@@ -238,6 +240,7 @@ try {
     $after = Left-Of 'CompactButton'
     Check 'custom offset shifts the pill sideways' (($after - $before) -ge 190 -and ($after - $before) -le 210)
     Click 'CompactButton'
+    Click 'NavSettings'
     Click 'TabLayout'
     Click 'PositionIntegrated'
     Set-Slider 'VerticalOffsetSlider' 0
