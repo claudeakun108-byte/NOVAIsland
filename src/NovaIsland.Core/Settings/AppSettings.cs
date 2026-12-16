@@ -21,6 +21,16 @@ public enum IslandPosition
     Custom,
 }
 
+/// <summary>How many lines the automatic lyrics under the pill show.</summary>
+public enum LyricsLines
+{
+    /// <summary>Only the line being sung.</summary>
+    Current,
+
+    /// <summary>The line being sung and the next one.</summary>
+    CurrentAndNext,
+}
+
 public sealed class AppSettings : ObservableObject
 {
     private BackgroundSource _source = BackgroundSource.Wallpaper;
@@ -45,6 +55,12 @@ public sealed class AppSettings : ObservableObject
     private string? _monitor;
     private bool _hideInFullScreen = true;
     private bool _notifications = true;
+    private bool _showLyrics = true;
+    private LyricsLines _lyricsLines = LyricsLines.CurrentAndNext;
+    private double _lyricsFontSize = 14;
+    private double _lyricsOpacity = 0.55;
+    private string? _lyricsFolder;
+    private Dictionary<string, string> _lrcFiles = [];
 
     public BackgroundSource Source { get => _source; set => Set(ref _source, Known(value)); }
 
@@ -95,6 +111,23 @@ public sealed class AppSettings : ObservableObject
 
     public bool Notifications { get => _notifications; set => Set(ref _notifications, value); }
 
+    /// <summary>Lyrics appear under the pill by themselves while a song with synchronised lyrics plays.</summary>
+    public bool ShowLyrics { get => _showLyrics; set => Set(ref _showLyrics, value); }
+
+    public LyricsLines LyricsLines { get => _lyricsLines; set => Set(ref _lyricsLines, Known(value)); }
+
+    /// <summary>Size of the active line in the pill, 12 to 20.</summary>
+    public double LyricsFontSize { get => _lyricsFontSize; set => Set(ref _lyricsFontSize, Math.Clamp(double.IsNaN(value) ? 14 : value, 12, 20)); }
+
+    /// <summary>Strength of the lines that are not active, 0.3 to 0.9.</summary>
+    public double LyricsOpacity { get => _lyricsOpacity; set => Set(ref _lyricsOpacity, Math.Clamp(double.IsNaN(value) ? 0.55 : value, 0.3, 0.9)); }
+
+    /// <summary>Folder searched for "Artist - Title.lrc"; chosen by the user.</summary>
+    public string? LyricsFolder { get => _lyricsFolder; set => Set(ref _lyricsFolder, value); }
+
+    /// <summary>The .lrc file the user picked for a song, by song key (artist|title).</summary>
+    public Dictionary<string, string> LrcFiles { get => _lrcFiles; set => Set(ref _lrcFiles, value ?? []); }
+
     /// <summary>The material for the chosen source. <paramref name="backdrop"/> describes the picture behind it.</summary>
     public Theme ResolveTheme(BackdropInfo backdrop)
     {
@@ -123,6 +156,12 @@ public sealed class AppSettings : ObservableObject
         var defaults = new AppSettings();
         foreach (var property in typeof(AppSettings).GetProperties().Where(p => p.CanWrite))
         {
+            // Lyrics files the user chose are data they entered by hand, not appearance; keep them.
+            if (property.Name is nameof(LrcFiles) or nameof(LyricsFolder))
+            {
+                continue;
+            }
+
             property.SetValue(this, property.GetValue(defaults));
         }
     }

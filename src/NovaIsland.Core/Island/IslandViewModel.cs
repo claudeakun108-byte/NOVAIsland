@@ -19,6 +19,8 @@ public sealed class IslandViewModel : ObservableObject
     private string _date = "";
     private string _longDate = "";
     private string _greeting = "";
+    private CompactActivity _announcedActivity;
+    private double _announcedStrip = LyricsLayout.StripHeight(LyricsLines.CurrentAndNext, 14);
 
     public IslandViewModel(AppSettings? settings = null)
     {
@@ -34,9 +36,18 @@ public sealed class IslandViewModel : ObservableObject
             () => State = State == IslandState.Lyrics ? IslandState.Music : IslandState.Home);
         Music.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MusicViewModel.IsPreview))
+            if (e.PropertyName is nameof(MusicViewModel.HasMedia) or nameof(MusicViewModel.IsPlaying)
+                or nameof(MusicViewModel.HasLyrics))
             {
-                Raise(nameof(Activity));
+                RaiseActivity();
+            }
+        };
+        Settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AppSettings.ShowLyrics) or nameof(AppSettings.LyricsLines)
+                or nameof(AppSettings.LyricsFontSize))
+            {
+                RaiseActivity();
             }
         };
         Prayer.PropertyChanged += (_, e) =>
@@ -73,10 +84,36 @@ public sealed class IslandViewModel : ObservableObject
     public RelayCommand BackCommand { get; }
 
     /// <summary>Media takes the pill over a prayer reminder.</summary>
-    public CompactActivity Activity => Music.IsPreview ? CompactActivity.Music
+    public CompactActivity Activity => ShowsLyricsStrip ? CompactActivity.MusicLyrics
+        : Music.HasMedia ? CompactActivity.Music
         : Prayer.IsPreview ? CompactActivity.Prayer : CompactActivity.Idle;
 
-    public IslandShape Shape => IslandGeometry.For(State, Activity, Settings.CompactScale, Settings.ExpandedWidth);
+    /// <summary>
+    /// Lyrics grow out of the pill by themselves, only for a real song that is playing, with synchronised lyrics,
+    /// when the user has not turned them off. Pausing or stopping folds them away again.
+    /// </summary>
+    public bool ShowsLyricsStrip => Settings.ShowLyrics && Music.IsLive && Music.IsPlaying && Music.HasLyrics;
+
+    public double LyricsStripHeight => LyricsLayout.StripHeight(Settings.LyricsLines, Settings.LyricsFontSize);
+
+    public IslandShape Shape => IslandGeometry.For(
+        State, Activity, Settings.CompactScale, Settings.ExpandedWidth, LyricsStripHeight);
+
+    /// <summary>Announces a change only when the pill would really look different.</summary>
+    private void RaiseActivity()
+    {
+        var activity = Activity;
+        var height = LyricsStripHeight;
+        if (activity == _announcedActivity && height == _announcedStrip)
+        {
+            return;
+        }
+
+        _announcedActivity = activity;
+        _announcedStrip = height;
+        Raise(nameof(Activity));
+        Raise(nameof(ShowsLyricsStrip));
+    }
 
     /// <summary>Raises PropertyChanged only on a real change, so repeated requests never restart an animation.</summary>
     public IslandState State

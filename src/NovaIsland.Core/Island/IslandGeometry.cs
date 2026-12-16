@@ -18,6 +18,9 @@ public enum CompactActivity
     Idle,
     Music,
     Prayer,
+
+    /// <summary>The music pill with the lyrics strip grown downwards under it.</summary>
+    MusicLyrics,
 }
 
 public readonly record struct IslandShape(double Width, double Height, double Radius);
@@ -40,9 +43,10 @@ public static class IslandGeometry
         IslandState state,
         CompactActivity activity = CompactActivity.Idle,
         double compactScale = 1,
-        double expandedWidth = DefaultWidth) => state switch
+        double expandedWidth = DefaultWidth,
+        double lyricsHeight = 0) => state switch
     {
-        IslandState.Compact => Pill(activity, compactScale),
+        IslandState.Compact => Pill(activity, compactScale, lyricsHeight),
         IslandState.Home => new(expandedWidth, 252, 34),
         IslandState.Music => new(expandedWidth, 288, 34),
         IslandState.Lyrics => new(expandedWidth, 288, 34),
@@ -59,17 +63,20 @@ public static class IslandGeometry
         Mix(from.Height, to.Height, progress),
         Mix(from.Radius, to.Radius, Math.Clamp(progress, 0, 1)));
 
-    private static IslandShape Pill(CompactActivity activity, double scale)
+    private static IslandShape Pill(CompactActivity activity, double scale, double lyricsHeight)
     {
         // The music pill is a small player, so it is taller than the idle one.
         var (width, height) = activity switch
         {
             CompactActivity.Music => (400.0, 56.0),
+            CompactActivity.MusicLyrics => (440.0, 56.0 + lyricsHeight),
             CompactActivity.Prayer => (264.0, 40.0),
             _ => (176.0, 40.0),
         };
         var factor = Math.Min(scale, 1.15);
-        return new(width * scale, height * factor, height * factor / 2);
+        // A tall pill with lyrics keeps the music pill's corners instead of turning into a capsule.
+        var radius = Math.Min(height, 56.0) * factor / 2;
+        return new(width * scale, height * factor, radius);
     }
 
     private static double Mix(double from, double to, double amount) => from + ((to - from) * amount);
