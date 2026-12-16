@@ -87,3 +87,19 @@ Not done / unverified: dark-text mode for light backgrounds (Light preset still 
 - Posisi dihitung dari area kerja monitor + DPI per monitor, dibatasi agar tidak keluar layar; dihitung ulang setelah tidur/bangun, perubahan resolusi/skala, dan pindah monitor.
 - Diuji: unit test Core (36), smoke test CI (posisi tepi atas, offset vertikal, offset horizontal). Belum diuji di perangkat nyata: multi-monitor, skala 125/150%, tidur/bangun.
 - Bagian B (deteksi musik otomatis + lirik) belum dikerjakan.
+
+## Tahap 1A.4 — Bagian B: deteksi musik Windows + lirik dari file LRC lokal
+
+**Perubahan framework:** `NovaIsland.App` kini menargetkan `net10.0-windows10.0.19041.0` (sebelumnya `net10.0-windows`). Alasan: proyeksi WinRT `Windows.Media.Control` (GlobalSystemMediaTransportControls) hanya tersedia dengan TFM versi Windows. 19041 = Windows 10 2004, jadi Windows 11 didukung. Dampak: folder output menjadi `bin/Release/net10.0-windows10.0.19041.0/` (workflow CI dan README diperbarui); `NovaIsland.Core` tetap `net10.0` tanpa dependensi UI. Tidak ada paket NuGet baru.
+
+**Yang berfungsi (terverifikasi):**
+- Deteksi sesi media Windows (SMTC): judul, artis, album, nama aplikasi, artwork, status, posisi; berubah saat lagu berganti; kembali idle saat berhenti/sesi ditutup. Berbasis event Windows + debounce 150 ms, tanpa polling. Sesi video/gambar tidak ditampilkan sebagai musik.
+- Kontrol putar/jeda, berikutnya, sebelumnya, dan seek dikirim ke sesi Windows; tombol dinonaktifkan jika pemutar tidak mendukungnya.
+- Lirik dari file `.lrc` lokal: pilih satu file per lagu, atau pilih folder (`Artis - Judul.lrc` / `Judul.lrc`). Parser LRC menangani banyak timestamp per baris, offset, urutan acak, tag, file kosong/rusak/tanpa timestamp.
+- Lirik tampil otomatis sebagai perluasan pill ke bawah saat lagu diputar dan lirik tersinkron ada; menutup saat jeda/berhenti; tombol sembunyikan; opsi di tab Setelan → Musik.
+- Tidak ada lirik → "Lyrics unavailable" + "Muat file LRC" / "Cari lagi"; hasil (termasuk "tidak ada") disimpan, tidak mencari berulang.
+
+**Belum / bukan klaim:**
+- Tidak ada provider lirik online (lisensi/ketentuan belum jelas). Arsitektur `ILyricsProvider` + `LyricsService` siap menambahkannya tanpa mengubah UI. Lirik otomatis dari internet TIDAK ada.
+- Pengujian sesi media di CI memakai pemutar uji (`tests/MediaFixture`) yang mendaftarkan sesi SMTC nyata, bukan Spotify/YouTube Music/VLC. Perlu uji manual dengan pemutar sungguhan.
+- Opsi "Lyrics Position" belum dibuat.
