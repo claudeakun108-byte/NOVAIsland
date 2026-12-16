@@ -408,7 +408,9 @@ try {
             Check 'lyrics inside the pill: no strip, the current line replaces the title' ($null -eq (Find-Element 'HideLyricsButton') -and $null -ne $inside -and $inside.Current.Name -like 'Baris lirik*')
             Shot '23-closed-lyrics-inside'
             Click 'CompactButton'
-            Check 'Home shows the music card with a lyric preview' ($null -ne (Find-Element 'HomeMusicCard') -and $null -ne (Find-Element 'HomeLyric'))
+            Check 'Home shows the music card with controls' ($null -ne (Find-Element 'HomeMusicOpen') -and $null -ne (Find-Element 'HomePlay'))
+            $lyric = Find-Element 'HomeLyric'
+            Check 'Home shows the lyric preview' ($null -ne $lyric -and $lyric.Current.Name -like 'Baris lirik*')
             Shot '24-home-music'
             Click 'NavSettings'
             Click 'TabMusic'
