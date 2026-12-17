@@ -503,6 +503,10 @@ try {
         }
         finally {
             if (-not $player.HasExited) { Stop-Process -Id $player.Id -Force }
+            Write-Host '--- lyrics mock log (requests the app sent to the stand-in server) ---'
+            if (Test-Path $mockLog) { Get-Content $mockLog }
+            Write-Host '--- app log, lyric lines ---'
+            if (Test-Path $log) { Select-String -Path $log -Pattern 'yric|Media:' | ForEach-Object { $_.Line } | Select-Object -Last 25 }
             if ($mock -and -not $mock.HasExited) { Stop-Process -Id $mock.Id -Force }
             Remove-Item Env:NOVA_LYRICS_ENDPOINT -ErrorAction SilentlyContinue
         }
