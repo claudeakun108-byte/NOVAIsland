@@ -65,6 +65,10 @@
             </Grid>
 
             <Grid Grid.Row="1" ClipToBounds="True" Background="Transparent">
+                <!-- Without lyrics this layer would sit on top of the status text and its buttons and swallow their clicks. -->
+                <Grid.Style><Style TargetType="Grid"><Setter Property="IsHitTestVisible" Value="False" /><Style.Triggers>
+                    <DataTrigger Binding="{Binding Music.HasLyrics}" Value="True"><Setter Property="IsHitTestVisible" Value="True" /></DataTrigger>
+                </Style.Triggers></Style></Grid.Style>
                 <Grid.OpacityMask>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#00000000" Offset="0" />
