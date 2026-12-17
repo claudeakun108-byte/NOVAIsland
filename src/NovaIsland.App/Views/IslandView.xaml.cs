@@ -103,6 +103,7 @@ public partial class IslandView : UserControl
         Lyrics.Attach(viewModel, () => !_motion().Reduced);
         Compact.Attach(viewModel, () => !_motion().Reduced);
         Music.Attach(viewModel, () => !_motion().Reduced);
+        Home.Attach(viewModel, () => !_motion().Reduced);
         ApplyMedia();
         Show(viewModel.State, animate: false);
     }
