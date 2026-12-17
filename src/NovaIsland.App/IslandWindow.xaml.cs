@@ -102,6 +102,7 @@ public partial class IslandWindow : Window
         viewModel.Music.LoadLrcRequested += ChooseLrcFile;
         viewModel.Music.RescanRequested += () =>
         {
+            _log.Info("Lyrics lookup requested again by the user");
             _localLyrics.Rescan();
             _lyricsCoordinator.Refresh();
         };
