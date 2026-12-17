@@ -38,6 +38,45 @@ jobs:
           path: smoke-output/
           if-no-files-found: ignore
 
+  # Produces the app a person can run on the ASUS X409FJ: self-contained win-x64 (no .NET install needed).
+  package:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish (self-contained, win-x64)
+        run: dotnet publish src/NovaIsland.App/NovaIsland.App.csproj -c Release -r win-x64 --self-contained true -o publish/NovaIsland
+
+      - name: Check the published app starts and stays up
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/NovaIsland/NovaIsland.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Error "NovaIsland.exe exited early with code $($p.ExitCode)"; exit 1 }
+          "Published app is running (pid $($p.Id)), working set $([int]($p.WorkingSet64/1MB)) MB"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Add documentation and zip
+        shell: pwsh
+        run: |
+          Copy-Item DEVICE_VALIDATION.md, README.md, PROJECT_STATUS.md publish/NovaIsland/
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path publish/NovaIsland -DestinationPath "dist/NovaIsland-win-x64-${{ github.sha }}.zip"
+          Get-Item dist/*.zip | ForEach-Object { "{0} {1:N1} MB" -f $_.Name, ($_.Length/1MB) }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaIsland-win-x64
+          path: dist/*.zip
+          retention-days: 30
+          if-no-files-found: error
+
   # Copies the CI screenshots to a separate branch so they can be viewed with plain Git.
   screenshots:
     needs: windows
