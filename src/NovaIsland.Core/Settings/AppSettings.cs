@@ -21,6 +21,19 @@ public enum IslandPosition
     Custom,
 }
 
+/// <summary>Where lyrics appear while a song plays.</summary>
+public enum LyricsPlacement
+{
+    /// <summary>In the closed pill, in place of the title.</summary>
+    Inside,
+
+    /// <summary>Growing out of the pill downwards.</summary>
+    Below,
+
+    /// <summary>Only on the expanded music page and Home; the closed pill stays as it is.</summary>
+    Panel,
+}
+
 /// <summary>How many lines the automatic lyrics under the pill show.</summary>
 public enum LyricsLines
 {
@@ -56,6 +69,17 @@ public sealed class AppSettings : ObservableObject
     private bool _hideInFullScreen = true;
     private bool _notifications = true;
     private bool _showLyrics = true;
+    private LyricsPlacement _lyricsPlacement = LyricsPlacement.Below;
+    private double _closedWidth = 200;
+    private double _closedHeight = 34;
+    private double _expandedHeight = 252;
+    private double _cornerCurve = 1;
+    private double _glassIntensity = 1;
+    private bool _showVisualizer = true;
+    private bool _showArtwork = true;
+    private bool _showTitle = true;
+    private bool _showArtist = true;
+    private bool _showClock = true;
     private LyricsLines _lyricsLines = LyricsLines.CurrentAndNext;
     private double _lyricsFontSize = 14;
     private double _lyricsOpacity = 0.55;
@@ -114,6 +138,34 @@ public sealed class AppSettings : ObservableObject
     /// <summary>Lyrics appear under the pill by themselves while a song with synchronised lyrics plays.</summary>
     public bool ShowLyrics { get => _showLyrics; set => Set(ref _showLyrics, value); }
 
+    public LyricsPlacement LyricsPlacement { get => _lyricsPlacement; set => Set(ref _lyricsPlacement, Known(value)); }
+
+    /// <summary>Width of the idle pill, 140-320 (Poni's closed pill is 200).</summary>
+    public double ClosedWidth { get => _closedWidth; set => Set(ref _closedWidth, Clamp(value, 140, 320, 200)); }
+
+    /// <summary>Height of the idle pill, 26-44 (Poni's closed pill is 32).</summary>
+    public double ClosedHeight { get => _closedHeight; set => Set(ref _closedHeight, Clamp(value, 26, 44, 34)); }
+
+    /// <summary>Height of Home; the music page is 36 taller, 220-300.</summary>
+    public double ExpandedHeight { get => _expandedHeight; set => Set(ref _expandedHeight, Clamp(value, 220, 300, 252)); }
+
+    /// <summary>How round the corners are, 0.4 (squarer) to 1 (fully round).</summary>
+    public double CornerCurve { get => _cornerCurve; set => Set(ref _cornerCurve, Clamp(value, 0.4, 1, 1)); }
+
+    /// <summary>Master strength of the highlights, edges and shadow of the glass, 0.5-1.5.</summary>
+    public double GlassIntensity { get => _glassIntensity; set => Set(ref _glassIntensity, Clamp(value, 0.5, 1.5, 1)); }
+
+    /// <summary>Bars driven by the real level of the audio output, in the closed pill.</summary>
+    public bool ShowVisualizer { get => _showVisualizer; set => Set(ref _showVisualizer, value); }
+
+    public bool ShowArtwork { get => _showArtwork; set => Set(ref _showArtwork, value); }
+
+    public bool ShowTitle { get => _showTitle; set => Set(ref _showTitle, value); }
+
+    public bool ShowArtist { get => _showArtist; set => Set(ref _showArtist, value); }
+
+    public bool ShowClock { get => _showClock; set => Set(ref _showClock, value); }
+
     public LyricsLines LyricsLines { get => _lyricsLines; set => Set(ref _lyricsLines, Known(value)); }
 
     /// <summary>Size of the active line in the pill, 12 to 20.</summary>
@@ -161,7 +213,9 @@ public sealed class AppSettings : ObservableObject
         var luminance = Source == BackgroundSource.Color
             ? Rgb.Parse(BackgroundColor, preset.Tint).Luminance
             : backdrop.Luminance;
-        return ThemeBuilder.Build(accent, tint, Transparency, Overlay, luminance, Border, Highlight, Shadow);
+        var gain = GlassIntensity;
+        return ThemeBuilder.Build(accent, tint, Transparency, Overlay, luminance,
+            Math.Clamp(Border * gain, 0, 1), Math.Clamp(Highlight * gain, 0, 1), Math.Clamp(Shadow * gain, 0, 1));
     }
 
     /// <summary>Restores every setting; each change is announced like a user edit.</summary>
@@ -179,6 +233,9 @@ public sealed class AppSettings : ObservableObject
             property.SetValue(this, property.GetValue(defaults));
         }
     }
+
+    private static double Clamp(double value, double min, double max, double fallback) =>
+        Math.Clamp(double.IsNaN(value) ? fallback : value, min, max);
 
     private static double Unit(double value) => double.IsNaN(value) ? 0 : Math.Clamp(value, 0, 1);
 

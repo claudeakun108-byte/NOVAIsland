@@ -24,8 +24,8 @@
 <DataTrigger Binding="{Binding Activity}" Value="Idle"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Viewbox Width="18" Height="18"><Path Data="{StaticResource Nova.MarkPath}" Stroke="{DynamicResource Theme.Mark}" StrokeThickness="4.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" /></Viewbox>
-                    <Rectangle Width="1" Height="14" Fill="#33FFFFFF" Margin="11,0" />
-                    <TextBlock Text="{Binding Time}" Style="{StaticResource Text.Body}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" />
+                    <Rectangle Width="1" Height="14" Fill="#33FFFFFF" Margin="11,0" Visibility="{Binding IdleClock, Converter={StaticResource Show}}" />
+                    <TextBlock x:Name="IdleTime" Text="{Binding Time}" Style="{StaticResource Text.Body}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,1" Visibility="{Binding IdleClock, Converter={StaticResource Show}}" />
                     <Viewbox Width="13" Height="13" Margin="10,1,0,0" Opacity="0.7">
                         <Viewbox.Style>
                             <Style TargetType="Viewbox">
@@ -64,24 +64,54 @@
                 </StackPanel>
             </Grid>
 
-            <Grid Margin="8,0,14,0">
+            <Grid Margin="8,0,8,0">
                 <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
 <DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="116" /><ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1" />
-                <StackPanel Grid.Column="1" Margin="11,0,6,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <StackPanel x:Name="Equalizer" Grid.Column="3" Orientation="Horizontal" Height="20" VerticalAlignment="Center" Margin="6,0,0,0">
-                    <Rectangle Width="3" Height="8" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
-                    <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
-                    <Rectangle Width="3" Height="11" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
-                    <Rectangle Width="3" Height="6" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
+                <Border x:Name="ArtHost" Width="28" Height="28" CornerRadius="9" Margin="2,0,0,0" RenderTransformOrigin="0.5,0.5"
+                        Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1"
+                        Visibility="{Binding Closed.Artwork, Converter={StaticResource Show}}">
+                    <Border.RenderTransform><ScaleTransform x:Name="ArtScale" /></Border.RenderTransform>
+                </Border>
+                <Grid Grid.Column="1" Margin="9,0,6,0" VerticalAlignment="Center">
+                    <!-- Lyrics inside the pill take the title's place; the title moves to the second line. -->
+                    <StackPanel x:Name="InsideLyrics">
+                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding LyricsInside}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <TextBlock x:Name="InsideLine" Text="{Binding Music.CurrentLine}" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource Text.Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Music.Title, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Music.Artist, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <StackPanel x:Name="TitleBlock">
+                        <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+<DataTrigger Binding="{Binding LyricsInside}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <TextBlock x:Name="TitleText" Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding Closed.Title, Converter={StaticResource Show}}" />
+                        <TextBlock x:Name="ArtistText" Text="{Binding Music.Artist}" Style="{StaticResource Text.Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding Closed.Artist, Converter={StaticResource Show}}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="ClockText" Grid.Column="2" Text="{Binding Time}" Style="{StaticResource Text.Muted}" FontSize="12" VerticalAlignment="Center" Margin="4,0,8,0"
+                           Visibility="{Binding Closed.Clock, Converter={StaticResource Show}}" />
+                <StackPanel x:Name="Equalizer" Grid.Column="3" Orientation="Horizontal" Height="18" VerticalAlignment="Center" Margin="2,0,4,0"
+                            Visibility="{Binding Closed.Visualizer, Converter={StaticResource Show}}">
+                    <Rectangle Width="3" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
+                    <Rectangle Width="3" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
+                    <Rectangle Width="3" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
+                    <Rectangle Width="3" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="1.5,0" Fill="{DynamicResource Music.Accent}" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
+
+            <!-- Song progress: a hairline along the bottom of the pill. -->
+            <ProgressBar x:Name="ProgressLine" Height="2" Margin="16,0,16,2" VerticalAlignment="Bottom" BorderThickness="0"
+                         Minimum="0" Maximum="{Binding Music.DurationSeconds, Mode=OneWay}" Value="{Binding Music.PositionSeconds, Mode=OneWay}"
+                         Foreground="{DynamicResource Music.Accent}" Background="#1FFFFFFF" Opacity="0.85">
+                <ProgressBar.Style><Style TargetType="ProgressBar"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></ProgressBar.Style>
+            </ProgressBar>
 
             <Grid Margin="14,0,16,0">
                 <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
@@ -118,25 +148,19 @@
             </Grid>
         </Grid>
 
-        <!-- Layer 3: player controls, only while music is active. -->
-        <Grid Margin="8,0,14,0" VerticalAlignment="Top" Height="{Binding PillRowHeight}">
+        <!-- Layer 3: play/pause of the closed pill; previous and next are in the panel. -->
+        <Grid Margin="0,0,10,0" VerticalAlignment="Top" Height="{Binding PillRowHeight}">
             <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
 <DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" /><ColumnDefinition Width="116" /><ColumnDefinition Width="40" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Button x:Name="CompactPrevious" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15" Command="{Binding Music.PreviousCommand}" AutomationProperties.Name="Sebelumnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Previous}"><Path.LayoutTransform><ScaleTransform ScaleX="0.667" ScaleY="0.667" /></Path.LayoutTransform></Path></Button>
-                <Button x:Name="CompactPlay" Style="{StaticResource Button.Ghost}" Width="36" Height="36" Tag="18" Margin="2,0" Background="#26FFFFFF" BorderBrush="#33FFFFFF" Command="{Binding Music.PlayPauseCommand}" AutomationProperties.Name="Putar atau jeda">
-                    <Grid>
-                        <Path Data="{StaticResource Icon.Pause}" Fill="{StaticResource Glass.Text}" Width="24" Height="24" Visibility="{Binding Music.IsPlaying, Converter={StaticResource Show}}"><Path.LayoutTransform><ScaleTransform ScaleX="0.62" ScaleY="0.62" /></Path.LayoutTransform></Path>
-                        <Path Data="{StaticResource Icon.Play}" Fill="{StaticResource Glass.Text}" Width="24" Height="24"><Path.LayoutTransform><ScaleTransform ScaleX="0.62" ScaleY="0.62" /></Path.LayoutTransform>
-                            <Path.Style><Style TargetType="Path"><Style.Triggers><DataTrigger Binding="{Binding Music.IsPlaying}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Path.Style>
-                        </Path>
-                    </Grid>
-                </Button>
-                <Button x:Name="CompactNext" Style="{StaticResource Button.Ghost}" Width="30" Height="30" Tag="15" Command="{Binding Music.NextCommand}" AutomationProperties.Name="Berikutnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Next}"><Path.LayoutTransform><ScaleTransform ScaleX="0.667" ScaleY="0.667" /></Path.LayoutTransform></Path></Button>
-            </StackPanel>
+            <Button x:Name="CompactPlay" Style="{StaticResource Button.Ghost}" Width="28" Height="28" Tag="14" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Background="#26FFFFFF" BorderBrush="#33FFFFFF" Command="{Binding Music.PlayPauseCommand}" AutomationProperties.Name="Putar atau jeda">
+                <Grid>
+                    <Path Data="{StaticResource Icon.Pause}" Fill="{StaticResource Glass.Text}" Width="24" Height="24" Visibility="{Binding Music.IsPlaying, Converter={StaticResource Show}}"><Path.LayoutTransform><ScaleTransform ScaleX="0.5" ScaleY="0.5" /></Path.LayoutTransform></Path>
+                    <Path Data="{StaticResource Icon.Play}" Fill="{StaticResource Glass.Text}" Width="24" Height="24"><Path.LayoutTransform><ScaleTransform ScaleX="0.5" ScaleY="0.5" /></Path.LayoutTransform>
+                        <Path.Style><Style TargetType="Path"><Style.Triggers><DataTrigger Binding="{Binding Music.IsPlaying}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Path.Style>
+                    </Path>
+                </Grid>
+            </Button>
         </Grid>
 
         <!-- Layer 4: hide the automatic lyrics. -->

@@ -102,6 +102,7 @@ public partial class IslandView : UserControl
         viewModel.Music.PropertyChanged += OnMusicChanged;
         Lyrics.Attach(viewModel, () => !_motion().Reduced);
         Compact.Attach(viewModel, () => !_motion().Reduced);
+        Music.Attach(viewModel, () => !_motion().Reduced);
         ApplyMedia();
         Show(viewModel.State, animate: false);
     }
@@ -167,7 +168,7 @@ public partial class IslandView : UserControl
         _to = _viewModel is null
             ? IslandGeometry.For(state)
             : IslandGeometry.For(state, _viewModel.Activity, _viewModel.Settings.CompactScale,
-                _viewModel.Settings.ExpandedWidth, _viewModel.LyricsStripHeight);
+                _viewModel.Settings.ExpandedWidth, _viewModel.LyricsStripHeight, _viewModel.Metrics);
 
         var expanded = state is not (IslandState.Compact or IslandState.Notification);
         var page = _pages[state];

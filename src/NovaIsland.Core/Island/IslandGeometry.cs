@@ -25,11 +25,21 @@ public enum CompactActivity
 
 public readonly record struct IslandShape(double Width, double Height, double Radius);
 
+/// <summary>The sizes the user can change. Poni's closed 200×32 and expanded 680×196/268 were the starting references.</summary>
+public sealed record IslandMetrics(
+    double ClosedWidth = 200,
+    double ClosedHeight = 34,
+    double ExpandedHeight = 252,
+    double CornerCurve = 1)
+{
+    public static readonly IslandMetrics Default = new();
+}
+
 public static class IslandGeometry
 {
     /// <summary>Fixed size of the transparent host window; it must fit every shape, shadow and overshoot.</summary>
     public const double HostWidth = 760;
-    public const double HostHeight = 548;
+    public const double HostHeight = 600;
 
     /// <summary>Gap between the top of the window and the island.</summary>
     public const double TopMargin = 8;
@@ -44,18 +54,29 @@ public static class IslandGeometry
         CompactActivity activity = CompactActivity.Idle,
         double compactScale = 1,
         double expandedWidth = DefaultWidth,
-        double lyricsHeight = 0) => state switch
+        double lyricsHeight = 0,
+        IslandMetrics? metrics = null) => For(state, activity, compactScale, expandedWidth, lyricsHeight, metrics ?? IslandMetrics.Default, 0);
+
+    private static IslandShape For(
+        IslandState state, CompactActivity activity, double compactScale, double expandedWidth,
+        double lyricsHeight, IslandMetrics m, int _)
     {
-        IslandState.Compact => Pill(activity, compactScale, lyricsHeight),
-        IslandState.Home => new(expandedWidth, 252, 34),
-        IslandState.Music => new(expandedWidth, 288, 34),
-        IslandState.Lyrics => new(expandedWidth, 288, 34),
-        IslandState.Prayer => new(expandedWidth, 262, 34),
-        IslandState.System => new(expandedWidth, 252, 34),
-        IslandState.Settings => new(expandedWidth, 440, 34),
-        IslandState.Notification => new(360, 60, 30),
-        _ => throw new ArgumentOutOfRangeException(nameof(state)),
-    };
+        var curve = Math.Clamp(m.CornerCurve, 0.4, 1);
+        var radius = 34 * curve;
+        var height = Math.Clamp(m.ExpandedHeight, 220, 300);
+        return state switch
+        {
+            IslandState.Compact => Pill(activity, compactScale, lyricsHeight, m),
+            IslandState.Home => new(expandedWidth, height, radius),
+            IslandState.Music => new(expandedWidth, height + 36, radius),
+            IslandState.Lyrics => new(expandedWidth, height + 36, radius),
+            IslandState.Prayer => new(expandedWidth, height + 10, radius),
+            IslandState.System => new(expandedWidth, height, radius),
+            IslandState.Settings => new(expandedWidth, 520, radius),
+            IslandState.Notification => new(360, 60, 30),
+            _ => throw new ArgumentOutOfRangeException(nameof(state)),
+        };
+    }
 
     /// <summary>Progress may briefly exceed 1 while a spring overshoots.</summary>
     public static IslandShape Lerp(IslandShape from, IslandShape to, double progress) => new(
@@ -63,20 +84,22 @@ public static class IslandGeometry
         Mix(from.Height, to.Height, progress),
         Mix(from.Radius, to.Radius, Math.Clamp(progress, 0, 1)));
 
-    private static IslandShape Pill(CompactActivity activity, double scale, double lyricsHeight)
+    private static IslandShape Pill(CompactActivity activity, double scale, double lyricsHeight, IslandMetrics m)
     {
-        // The music pill is a small player, so it is taller than the idle one.
+        var closedWidth = Math.Clamp(m.ClosedWidth, 140, 320);
+        var closedHeight = Math.Clamp(m.ClosedHeight, 26, 44);
+        var musicHeight = closedHeight + 6;
         var (width, height) = activity switch
         {
-            CompactActivity.Music => (400.0, 56.0),
-            CompactActivity.MusicLyrics => (440.0, 56.0 + lyricsHeight),
-            CompactActivity.Prayer => (264.0, 40.0),
-            _ => (176.0, 40.0),
+            CompactActivity.Music => (ClosedLayout.MusicWidth(closedWidth), musicHeight),
+            CompactActivity.MusicLyrics => (ClosedLayout.MusicWidth(closedWidth) + 30, musicHeight + lyricsHeight),
+            CompactActivity.Prayer => (closedWidth + 64, closedHeight),
+            _ => (closedWidth, closedHeight),
         };
         var factor = Math.Min(scale, 1.15);
         // A tall pill with lyrics keeps the music pill's corners instead of turning into a capsule.
-        var radius = Math.Min(height, 56.0) * factor / 2;
-        return new(width * scale, height * factor, radius);
+        var round = Math.Min(height, musicHeight) * factor / 2 * Math.Clamp(m.CornerCurve, 0.4, 1);
+        return new(width * scale, height * factor, round);
     }
 
     private static double Mix(double from, double to, double amount) => from + ((to - from) * amount);

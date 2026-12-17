@@ -56,6 +56,7 @@ public partial class IslandWindow : Window
     private readonly LyricsCoordinator _lyricsCoordinator;
     private readonly MediaSession _media;
     private string _lastMediaLog = "";
+    private readonly AudioMeter _audio = new();
     private string? _loggedTheme;
     private DateTime _cpuSampled;
     private IntPtr _previousForeground;
@@ -203,6 +204,7 @@ public partial class IslandWindow : Window
         _fullScreen?.Dispose();
         _backdrop?.Dispose();
         _media.Dispose();
+        _audio.Dispose();
         _lyricsCoordinator.Dispose();
         if (_source is not null)
         {
@@ -390,7 +392,8 @@ public partial class IslandWindow : Window
         {
             if (_viewModel.Music.IsPlaying)
             {
-                interval = TimeSpan.FromMilliseconds(200);
+                // The visualizer needs ten readings a second; everything else is fine at five.
+                interval = TimeSpan.FromMilliseconds(VisualizerActive ? 100 : 200);
             }
             else if (state == IslandState.System
                 || (_viewModel.Prayer.IsPreview && state is IslandState.Prayer or IslandState.Home or IslandState.Compact))
@@ -400,6 +403,11 @@ public partial class IslandWindow : Window
         }
 
         _ticker.Stop();
+        if (interval is null)
+        {
+            View.Compact.ResetLevels();
+        }
+
         if (interval is { } value)
         {
             _ticker.Interval = value;
@@ -408,12 +416,16 @@ public partial class IslandWindow : Window
         }
     }
 
+    /// <summary>The bars move only while they can be seen: closed pill, music playing, option on, motion allowed.</summary>
+    private bool VisualizerActive => _viewModel.State == IslandState.Compact && _viewModel.Music.IsPlaying
+        && _viewModel.IsMusicPill && _viewModel.Closed.Visualizer && !ReducedMotion;
+
     private void OnTick()
     {
         _viewModel.Music.Advance(_ticker.Interval);
-        if (_viewModel.State == IslandState.Compact && _viewModel.Music.IsPlaying && !ReducedMotion)
+        if (VisualizerActive)
         {
-            View.Compact.StepEqualizer();
+            View.Compact.SetLevel(Math.Max(0, _audio.Peak()));
         }
 
         SampleStatus();
@@ -457,6 +469,7 @@ public partial class IslandWindow : Window
         View.Show(_viewModel.State, animate: false);
         ApplyAppearance();
         Reposition();
+        UpdateTicker();
         UpdateLayout();
         _log.Info($"Layout {View.Describe()}");
     }
