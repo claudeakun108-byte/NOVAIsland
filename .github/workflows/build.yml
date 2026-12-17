@@ -26,6 +26,12 @@ jobs:
       - name: Unit tests
         run: dotnet run --project tests/NovaIsland.Core.Tests -c Release --no-build
 
+      # Talks to the REAL lrclib.net. Kept separate and non-blocking so a network outage cannot hide real failures;
+      # its result is reported, never assumed.
+      - name: Live LRCLIB endpoint check
+        continue-on-error: true
+        run: dotnet run --project tests/NovaIsland.Core.Tests -c Release --no-build -- --live-lrclib
+
       - name: Smoke test
         shell: pwsh
         run: ./tests/smoke/Smoke-Test.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows10.0.19041.0/NovaIsland.exe -Fixture tests/MediaFixture/bin/Release/net10.0-windows10.0.19041.0/MediaFixture.exe

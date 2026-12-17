@@ -153,10 +153,15 @@ public sealed class MusicViewModel : ObservableObject
 
     public bool HasLyrics => _lines.Count > 0 && _lyricsSynced;
 
-    public LyricsStatus LyricsStatus { get => _lyricsStatus; private set { if (Set(ref _lyricsStatus, value)) { Raise(nameof(LyricsUnavailable)); } } }
+    public LyricsStatus LyricsStatus { get => _lyricsStatus; private set { if (Set(ref _lyricsStatus, value)) { Raise(nameof(LyricsUnavailable)); Raise(nameof(LyricsFailed)); Raise(nameof(LyricsSearching)); } } }
 
     /// <summary>The lookup finished and found nothing usable for a real song.</summary>
-    public bool LyricsUnavailable => IsLive && _lyricsStatus == LyricsStatus.Unavailable;
+    public bool LyricsUnavailable => IsLive && _lyricsStatus is LyricsStatus.Unavailable or LyricsStatus.Error;
+
+    /// <summary>The lookup could not finish (offline, timeout, rate limit), as opposed to "nothing found".</summary>
+    public bool LyricsFailed => IsLive && _lyricsStatus == LyricsStatus.Error;
+
+    public bool LyricsSearching => IsLive && _lyricsStatus == LyricsStatus.Searching;
 
     public string LyricsSource { get => _lyricsSource; private set => Set(ref _lyricsSource, value); }
 
@@ -228,7 +233,7 @@ public sealed class MusicViewModel : ObservableObject
         }
         else
         {
-            SetLines([], false, LyricsStatus.Unavailable, result.Source, result.Message);
+            SetLines([], false, result.Status == LyricsStatus.Error ? LyricsStatus.Error : LyricsStatus.Unavailable, result.Source, result.Message);
         }
 
         Raise(nameof(CurrentLine));

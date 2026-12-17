@@ -137,3 +137,21 @@ Poni hanya referensi gaya; tidak ada kode/aset yang disalin.
 - `DEVICE_VALIDATION.md`: langkah uji manual dan tabel hasil. Semua pengujian fisik berstatus NOT TESTED — tidak ada hasil perangkat yang diklaim.
 - Bagian "Current state" di atas diperbarui (sebelumnya usang: 23 tes, musik "belum dibuat").
 - Bagian "Known limitations" lama di atas berasal dari Tahap 1A; yang masih berlaku: pilihan monitor tidak diingat setelah restart bila belum diubah, tidak ada tray/start with Windows. Musik/lirik kini nyata (lihat Tahap 1A.4 Part B), bukan pratinjau.
+
+## Tahap 1F — Perilaku dinamis, lirik otomatis, kenyamanan visual (branch feature/stage-1f-dynamic-ux)
+
+**Akar masalah (hasil audit):**
+1. *Tidak dinamis / mengganggu saat idle:* island hanya bisa dibuka dengan klik; tidak ada hover maupun auto-collapse. Pill idle memuat logo + garis + jam + ikon panah dekoratif.
+2. *Lirik tidak otomatis:* satu-satunya sumber adalah file LRC lokal; provider online memang sengaja tidak dibuat di Tahap 1B.
+3. *Terasa aneh:* pill idle terlalu ramai; badan kaca mengikuti warna wallpaper dengan saturasi tinggi (pill hijau/oranye); kartu Salat di Beranda terpotong; border/highlight agak terang.
+
+**Perubahan:**
+- Hover membuka panel setelah jeda 120 ms (lewat sekilas tidak membuka); musik aktif → halaman Musik, selain itu Beranda. Auto-collapse setelah kursor pergi (default 1,2 dtk, 0,4–3 dtk) dan dibatalkan bila kursor kembali; tidak menutup saat tombol mouse ditekan, mode keyboard, dialog, atau halaman Setelan/Lirik. Panel yang dibuka keyboard tidak ditutup otomatis. Tidak ada timer jalan saat idle (timer satu-kali hanya saat ada yang tertunda). Opsi: Buka saat hover, Tutup otomatis, Jeda.
+- Idle: default Minimal (hanya tanda N); opsi "Dengan jam". Ikon panah dekoratif dihapus.
+- Lirik: `LrclibProvider` (+ `MetadataNormaliser`), urutan file lokal → LRCLIB, status Mencari/Ditemukan/Tidak ditemukan/Gagal, timeout 8 dtk, pembatalan, Retry-After, cache memori, coba lagi saat jaringan kembali. Detail, lisensi, privasi: [LYRICS.md](LYRICS.md).
+- Visual: tint kaca dari wallpaper dikurangi saturasinya, highlight/border default sedikit diturunkan, kartu Beranda dirapatkan agar tidak terpotong, lencana "LIRIK CONTOH" tidak menempel tepi, fade pergantian baris.
+- **Bug nyata ditemukan dan diperbaiki:** pada halaman Lirik tanpa lirik, lapisan viewport kosong menimpa tombol *Muat file LRC* dan *Cari lagi* sehingga klik mouse tidak sampai (terungkap oleh smoke test baru).
+
+**Terverifikasi di CI:** build 0 error; tes Core 85/85 (+1 tes live LRCLIB = 86/86); smoke Windows lulus semuanya, termasuk hover dengan gerakan kursor nyata, auto-collapse, status lirik loading/error/found melalui server tiruan lokal.
+**Diuji dengan LRCLIB sungguhan:** hanya langkah CI "Live LRCLIB endpoint check" (satu lagu terkenal + satu lagu acak). Smoke test UI memakai *server tiruan lokal* (bukan LRCLIB).
+**Belum diuji:** perangkat ASUS X409FJ (lihat DEVICE_VALIDATION.md), Spotify nyata, cakupan LRCLIB untuk lagu Anda, hover dengan touchpad/layar sentuh, "mendekati" pill (hanya masuk ke pill yang memicu).

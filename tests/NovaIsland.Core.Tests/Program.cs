@@ -759,7 +759,7 @@ Test("lyrics providers are tried in order and a failing one does not stop the ne
     Equal(LyricsStatus.Found, result.Status);
     Equal("baik", result.Source);
     var all = WaitTask(new LyricsService([failing, empty]).GetAsync(new("x", "y", "", TimeSpan.Zero)));
-    Equal(LyricsStatus.Unavailable, all.Status);
+    Equal(LyricsStatus.Error, all.Status);
 });
 
 Test("lyrics coordinator: lookup on song change, once per song, cancelled answers are dropped", () =>
@@ -929,8 +929,8 @@ Test("closed layout: the user's choices are respected", () =>
     settings.ShowArtist = true;
     var artistOnly = ClosedLayout.Music(380, settings);
     True(!artistOnly.Title && artistOnly.Artist, "artist only");
-    True(!ClosedLayout.IdleClock(200, new AppSettings { ShowClock = false }), "idle clock off");
-    True(ClosedLayout.IdleClock(200, new AppSettings()), "idle clock on");
+    True(!ClosedLayout.IdleClock(200, new AppSettings { ShowClock = false, IdleStyle = IdleStyle.Clock }), "idle clock off");
+    True(ClosedLayout.IdleClock(200, new AppSettings { IdleStyle = IdleStyle.Clock }), "idle clock on");
 });
 
 Test("lyrics placement: inside, below and panel behave differently and pausing closes them", () =>
@@ -1039,6 +1039,318 @@ Test("glass intensity strengthens or softens the material", () =>
     True(strong.Highlight > soft.Highlight && strong.Border > soft.Border, "stronger highlights and edges");
 });
 
+// ---- Stage 1F: dynamic behaviour (hover, auto-collapse, idle) ----
+(IslandViewModel Island, HoverBehavior Hover, Func<bool> SetHeld) NewHover(bool media = false)
+{
+    var held = false;
+    var island = new IslandViewModel(new AppSettings());
+    if (media) { island.Music.ApplyMedia(Snap()); }
+    return (island, new HoverBehavior(island, () => held), () => held = !held);
+}
+
+var T0 = new DateTime(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+
+Test("hover: the pointer opens Home after a short intent delay, the music page when a song plays", () =>
+{
+    var (island, hover, _) = NewHover();
+    hover.PointerEntered(T0);
+    Equal(T0 + HoverBehavior.OpenIntent, hover.NextDue);
+    hover.Tick(T0 + TimeSpan.FromMilliseconds(50));
+    True(!island.IsExpanded, "not before the delay");
+    hover.Tick(T0 + HoverBehavior.OpenIntent);
+    Equal(IslandState.Home, island.State);
+    Equal(null, hover.NextDue);
+
+    var (playing, hover2, _) = NewHover(media: true);
+    hover2.PointerEntered(T0);
+    hover2.Tick(T0 + HoverBehavior.OpenIntent);
+    Equal(IslandState.Music, playing.State);
+});
+
+Test("hover: crossing the edge without stopping opens nothing", () =>
+{
+    var (island, hover, _) = NewHover();
+    hover.PointerEntered(T0);
+    hover.PointerLeft(T0 + TimeSpan.FromMilliseconds(60));
+    hover.Tick(T0 + TimeSpan.FromSeconds(1));
+    True(!island.IsExpanded, "fly-by must not open");
+    Equal(null, hover.NextDue);
+});
+
+Test("auto-collapse: folds after the delay, and coming back in cancels it (no flicker between pill and panel)", () =>
+{
+    var (island, hover, _) = NewHover();
+    hover.PointerEntered(T0);
+    hover.Tick(T0 + HoverBehavior.OpenIntent);
+    var t = T0 + TimeSpan.FromSeconds(2);
+    hover.PointerLeft(t);
+    Equal(t + TimeSpan.FromSeconds(1.2), hover.NextDue);
+    hover.Tick(t + TimeSpan.FromSeconds(1));
+    True(island.IsExpanded, "still open before the delay");
+    hover.PointerEntered(t + TimeSpan.FromSeconds(1.1));      // pointer moved between pill and panel
+    hover.Tick(t + TimeSpan.FromSeconds(5));
+    True(island.IsExpanded, "re-entering cancels the fold");
+    hover.PointerLeft(t + TimeSpan.FromSeconds(6));
+    hover.Tick(t + TimeSpan.FromSeconds(7.3));
+    Equal(IslandState.Compact, island.State);
+    Equal(null, hover.NextDue);
+});
+
+Test("auto-collapse: waits while the user is busy, and never folds Settings or the lyrics page", () =>
+{
+    var (island, hover, toggleHeld) = NewHover();
+    island.OpenCommand.Execute(null);
+    hover.PointerEntered(T0);
+    hover.PointerLeft(T0);
+    toggleHeld();                                              // e.g. a slider is being dragged
+    hover.Tick(T0 + TimeSpan.FromSeconds(1.3));
+    True(island.IsExpanded, "held open");
+    True(hover.NextDue is not null, "checks again later");
+    toggleHeld();
+    hover.Tick(hover.NextDue!.Value);
+    Equal(IslandState.Compact, island.State);
+
+    foreach (var page in new[] { island.ShowSettingsCommand, island.ShowLyricsCommand })
+    {
+        island.OpenCommand.Execute(null);
+        page.Execute(null);
+        hover.PointerEntered(T0);
+        hover.PointerLeft(T0);
+        hover.Tick(T0 + TimeSpan.FromSeconds(10));
+        True(island.IsExpanded, "Settings and Lyrics stay open");
+        island.CollapseCommand.Execute(null);
+    }
+});
+
+Test("hover options: switching them off is respected, and a keyboard-opened panel is not folded", () =>
+{
+    var (island, hover, _) = NewHover();
+    island.Settings.HoverExpand = false;
+    hover.PointerEntered(T0);
+    Equal(null, hover.NextDue);
+    hover.Tick(T0 + TimeSpan.FromSeconds(1));
+    True(!island.IsExpanded, "hover expand off");
+
+    island.Settings.AutoCollapse = false;
+    island.OpenCommand.Execute(null);
+    hover.PointerLeft(T0);
+    Equal(null, hover.NextDue);
+    hover.Tick(T0 + TimeSpan.FromSeconds(10));
+    True(island.IsExpanded, "auto-collapse off");
+
+    island.Settings.AutoCollapse = true;
+    island.CollapseCommand.Execute(null);
+    island.OpenCommand.Execute(null);                          // keyboard: the pointer never entered
+    Equal(null, hover.NextDue);
+    hover.Tick(T0 + TimeSpan.FromSeconds(10));
+    True(island.IsExpanded, "nothing to fold");
+});
+
+Test("hover: closing by click or Esc clears pending work; disposing stops listening", () =>
+{
+    var (island, hover, _) = NewHover();
+    island.OpenCommand.Execute(null);
+    hover.PointerEntered(T0);
+    hover.PointerLeft(T0);
+    True(hover.NextDue is not null, "fold pending");
+    island.CollapseCommand.Execute(null);
+    Equal(null, hover.NextDue);
+    hover.Dispose();
+    island.OpenCommand.Execute(null);
+    island.CollapseCommand.Execute(null);                      // no handler left; must not throw
+});
+
+Test("idle is minimal by default; the clock only when chosen; options persist and restore", () =>
+{
+    var settings = new AppSettings();
+    True(!ClosedLayout.IdleClock(200, settings), "minimal idle");
+    settings.IdleStyle = IdleStyle.Clock;
+    True(ClosedLayout.IdleClock(200, settings), "clock idle");
+    settings.HoverExpand = false; settings.AutoCollapse = false; settings.AutoCollapseDelay = 99; settings.OnlineLyrics = false;
+    Equal(3.0, settings.AutoCollapseDelay);
+    settings.AutoCollapseDelay = 0.1;
+    Equal(0.4, settings.AutoCollapseDelay);
+    var path = Path.Combine(Path.GetTempPath(), "nova-1f-" + Guid.NewGuid() + ".json");
+    try
+    {
+        var store = new SettingsStore(path);
+        store.Save(settings);
+        var loaded = store.Load();
+        True(loaded.IdleStyle == IdleStyle.Clock && !loaded.HoverExpand && !loaded.AutoCollapse && !loaded.OnlineLyrics, "persisted");
+        loaded.Reset();
+        True(loaded.IdleStyle == IdleStyle.Minimal && loaded.HoverExpand && loaded.AutoCollapse && loaded.OnlineLyrics
+            && loaded.AutoCollapseDelay == 1.2, "restored");
+    }
+    finally { File.Delete(path); }
+});
+
+// ---- Stage 1F: lyrics providers (the HTTP layer is faked; these do NOT prove LRCLIB itself works) ----
+const string Synced = "[00:01.00]satu\n[00:05.00]dua\n[00:09.00]tiga";
+LyricsQuery Q(string title = "Lagu A", string artist = "Artis A", double seconds = 200) => new(title, artist, "Album", TimeSpan.FromSeconds(seconds));
+HttpResponseMessage Json(string body, int code = 200) =>
+    new((System.Net.HttpStatusCode)code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+string Track(string name, string artist, string? synced, string? plain = null, double duration = 200, bool instrumental = false) =>
+    System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["trackName"] = name, ["artistName"] = artist, ["duration"] = duration, ["instrumental"] = instrumental,
+        ["syncedLyrics"] = synced, ["plainLyrics"] = plain,
+    });
+
+Test("LRCLIB: a synced answer is parsed, the request carries title, artist, album, length and a User-Agent", () =>
+{
+    var urls = new List<string>(); string? agent = null;
+    var handler = new FakeHandler((r, _) => { urls.Add(r.RequestUri!.PathAndQuery); agent = r.Headers.UserAgent.ToString(); return Task.FromResult(Json(Track("Lagu A", "Artis A", Synced))); });
+    var provider = new LrclibProvider(new HttpClient(handler), () => true);
+    var result = provider.FindAsync(Q("Lagu & A", "Artis A"), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Found, result.Status);
+    Equal(3, result.Document!.Lines.Count);
+    Equal("LRCLIB", result.Source);
+    True(urls[0].StartsWith("/api/get?track_name=Lagu%20%26%20A&artist_name=Artis%20A&album_name=Album&duration=200"), urls[0]);
+    True(agent!.Contains("NovaIsland"), "user agent");
+});
+
+Test("LRCLIB: not found, plain-only, instrumental and disabled are told apart", () =>
+{
+    var notFound = new LrclibProvider(new HttpClient(new FakeHandler((r, _) => Task.FromResult(
+        r.RequestUri!.AbsolutePath == "/api/get" ? Json("{}", 404) : Json("[]")))), () => true);
+    Equal(null, notFound.FindAsync(Q(), default).GetAwaiter().GetResult());
+
+    var plain = new LrclibProvider(new HttpClient(new FakeHandler((_, _) => Task.FromResult(Json(Track("Lagu A", "Artis A", null, "hanya teks")))) ), () => true);
+    var r1 = plain.FindAsync(Q(), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Unavailable, r1.Status);
+    True(r1.Message!.Contains("timestamp"), "plain message");
+
+    var inst = new LrclibProvider(new HttpClient(new FakeHandler((_, _) => Task.FromResult(Json(Track("Lagu A", "Artis A", null, null, 200, true))))), () => true);
+    True(inst.FindAsync(Q(), default).GetAwaiter().GetResult()!.Message!.Contains("instrumental"), "instrumental");
+
+    var off = new LrclibProvider(new HttpClient(new FakeHandler((_, _) => throw new Exception("must not be called"))), () => false);
+    Equal(null, off.FindAsync(Q(), default).GetAwaiter().GetResult());
+    Equal(0, off.Requests);
+});
+
+Test("LRCLIB: search fallback picks the matching song and rejects another length", () =>
+{
+    var body = "[" + Track("Lagu A", "Orang Lain", Synced) + "," + Track("Lagu A", "Artis A", Synced, duration: 400) + "," + Track("Lagu A", "Artis A", Synced + "\n[00:12.00]empat", duration: 201) + "]";
+    var provider = new LrclibProvider(new HttpClient(new FakeHandler((r, _) => Task.FromResult(
+        r.RequestUri!.AbsolutePath == "/api/get" ? Json("{}", 404) : Json(body)))), () => true);
+    var result = provider.FindAsync(Q(), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Found, result.Status);
+    Equal(4, result.Document!.Lines.Count);
+});
+
+Test("LRCLIB: messy metadata is retried in cleaned form", () =>
+{
+    var seen = new List<string>();
+    var provider = new LrclibProvider(new HttpClient(new FakeHandler((r, _) =>
+    {
+        seen.Add(r.RequestUri!.Query);
+        return Task.FromResult(r.RequestUri.AbsolutePath == "/api/get" && r.RequestUri.Query.Contains("track_name=Lagu%20A&artist_name=Artis%20A&")
+            ? Json(Track("Lagu A", "Artis A", Synced)) : Json("{}", 404));
+    })), () => true);
+    var result = provider.FindAsync(Q("Lagu A (feat. Tamu) - Remastered 2011", "Artis A, Tamu"), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Found, result.Status);
+    True(seen.Count >= 3, "original get, original search, cleaned get");
+    Equal("Lagu A", MetadataNormaliser.CleanTitle("Lagu A (feat. Tamu) - Remastered 2011"));
+    Equal("Lagu A", MetadataNormaliser.CleanTitle("Lagu A [Official Video]"));
+    Equal("Artis A", MetadataNormaliser.PrimaryArtist("Artis A feat. Tamu"));
+    Equal("Artis A", MetadataNormaliser.PrimaryArtist("Artis A, Tamu"));
+    Equal("Lagu", MetadataNormaliser.CleanTitle("Lagu"));
+    Equal(1, MetadataNormaliser.Variants(Q("Lagu", "Artis")).Count);
+});
+
+Test("LRCLIB: offline, bad JSON, timeout and rate limit are Error results, not Not-Found; caller cancel is honoured", () =>
+{
+    var offline = new LrclibProvider(new HttpClient(new FakeHandler((_, _) => throw new HttpRequestException("down"))), () => true);
+    var r = offline.FindAsync(Q(), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Error, r.Status);
+
+    var bad = new LrclibProvider(new HttpClient(new FakeHandler((_, _) => Task.FromResult(Json("<html>")))), () => true);
+    Equal(LyricsStatus.Error, bad.FindAsync(Q(), default).GetAwaiter().GetResult()!.Status);
+
+    var slow = new LrclibProvider(new HttpClient(new FakeHandler(async (_, t) => { await Task.Delay(5000, t); return Json("{}"); })),
+        () => true, timeout: TimeSpan.FromMilliseconds(80));
+    var s = slow.FindAsync(Q(), default).GetAwaiter().GetResult()!;
+    Equal(LyricsStatus.Error, s.Status);
+
+    var now = T0;
+    var limited = new LrclibProvider(new HttpClient(new FakeHandler((_, _) =>
+    {
+        var response = Json("{}", 429); response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30)); return Task.FromResult(response);
+    })), () => true, clock: () => now);
+    Equal(LyricsStatus.Error, limited.FindAsync(Q(), default).GetAwaiter().GetResult()!.Status);
+    var sent = limited.Requests;
+    Equal(LyricsStatus.Error, limited.FindAsync(Q("Lagu B"), default).GetAwaiter().GetResult()!.Status);
+    Equal(sent, limited.Requests);                              // backed off: no request while blocked
+    now = T0 + TimeSpan.FromSeconds(31);
+    limited.FindAsync(Q("Lagu B"), default).GetAwaiter().GetResult();
+    True(limited.Requests > sent, "tries again after Retry-After");
+
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    var cancelling = new LrclibProvider(new HttpClient(new FakeHandler(async (_, t) => { await Task.Delay(5000, t); return Json("{}"); })), () => true);
+    var threw = false;
+    try { cancelling.FindAsync(Q(), cancelled.Token).GetAwaiter().GetResult(); } catch (OperationCanceledException) { threw = true; }
+    True(threw, "cancellation propagates");
+});
+
+Test("lyrics service: errors are not remembered, found and not-found are, local files win and online is the fallback", () =>
+{
+    var calls = 0;
+    var flaky = new FakeProvider(_ => { calls++; return Task.FromResult<LyricsResult?>(calls == 1 ? LyricsResult.Failed("x", "offline") : Found(Synced)); });
+    var service = new LyricsService([flaky]);
+    Equal(LyricsStatus.Error, service.GetAsync(Q()).GetAwaiter().GetResult().Status);
+    Equal(LyricsStatus.Found, service.GetAsync(Q()).GetAwaiter().GetResult().Status);   // asked again
+    service.GetAsync(Q()).GetAwaiter().GetResult();
+    Equal(2, calls);                                                                    // found is cached
+
+    var local = new FakeProvider(_ => Task.FromResult<LyricsResult?>(Found(Synced, "lokal")));
+    var online = new FakeProvider(_ => Task.FromResult<LyricsResult?>(Found(Synced, "online")));
+    var both = new LyricsService([local, online]);
+    Equal("lokal", both.GetAsync(Q()).GetAwaiter().GetResult().Source);
+    Equal(0, online.Calls);
+
+    var none = new FakeProvider(_ => Task.FromResult<LyricsResult?>(null));
+    var fallback = new LyricsService([none, online]);
+    Equal("online", fallback.GetAsync(Q()).GetAwaiter().GetResult().Source);
+
+    var failing = new LyricsService([new FakeProvider(_ => Task.FromResult<LyricsResult?>(LyricsResult.Failed("a", "offline"))),
+        new FakeProvider(_ => Task.FromResult<LyricsResult?>(LyricsResult.Missing("b", "File LRC kosong")))]);
+    Equal(LyricsStatus.Unavailable, failing.GetAsync(Q()).GetAwaiter().GetResult().Status); // a real answer beats a failure
+});
+
+Test("lyrics status: loading, found, unavailable and error reach the view model and reset on a new song", () =>
+{
+    var music = new MusicViewModel();
+    var gate = new TaskCompletionSource<LyricsResult?>();
+    var service = new LyricsService([new FakeProvider(q => q.Title == "Lagu A" ? gate.Task : Task.FromResult<LyricsResult?>(LyricsResult.Failed("x", "Tidak ada koneksi")))]);
+    using var coordinator = new LyricsCoordinator(music, service);
+    music.ApplyMedia(Snap());
+    True(music.LyricsSearching && !music.HasLyrics, "loading");
+    gate.SetResult(Found(Synced));
+    WaitFor(coordinator.Idle);
+    True(music.HasLyrics && !music.LyricsSearching && !music.LyricsUnavailable, "found");
+    music.ApplyMedia(Snap(title: "Lagu B"));
+    WaitFor(coordinator.Idle);
+    True(music.LyricsFailed && music.LyricsUnavailable && !music.HasLyrics, "error shows as failed and lines were reset");
+    Equal("Tidak ada koneksi", music.LyricsMessage);
+});
+
+// ---- Opt-in live check of the real LRCLIB endpoint: dotnet run --project tests/NovaIsland.Core.Tests -- --live-lrclib ----
+if (args.Contains("--live-lrclib"))
+{
+    Test("LIVE LRCLIB: a well-known song returns synced lyrics, a nonsense one is not found, both without errors", () =>
+    {
+        using var http = new HttpClient();
+        var provider = new LrclibProvider(http, () => true);
+        var known = provider.FindAsync(new("Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", TimeSpan.FromSeconds(213)), default).GetAwaiter().GetResult();
+        Console.WriteLine($"      live known song: {known?.Status.ToString() ?? "null"}, lines={known?.Document?.Lines.Count ?? 0}, message={known?.Message}");
+        True(known?.Status == LyricsStatus.Found && known.Document!.Lines.Count > 5, "expected synced lyrics for a well-known song, got " + known?.Status + " " + known?.Message);
+        var nonsense = provider.FindAsync(new("zzqx " + Guid.NewGuid().ToString("N"), "qqzz " + Guid.NewGuid().ToString("N"), "", TimeSpan.FromSeconds(100)), default).GetAwaiter().GetResult();
+        Console.WriteLine($"      live nonsense song: {nonsense?.Status.ToString() ?? "null"}");
+        True(nonsense is null || nonsense.Status == LyricsStatus.Unavailable, "unknown song must be not-found, not an error: " + nonsense?.Status + " " + nonsense?.Message);
+    });
+}
+
 // ---- Stage 1D: static XAML validation (no WPF needed) ----
 Test("XAML files are well-formed with no duplicate names, keys or doubled Style", () =>
 {
@@ -1108,4 +1420,9 @@ sealed class FakeProvider(Func<LyricsQuery, Task<LyricsResult?>> find) : ILyrics
         Calls++;
         return find(query);
     }
+}
+
+sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
 }

@@ -11,6 +11,9 @@ public enum LyricsStatus
 
     /// <summary>Looked, and there is nothing usable. Not searched again until the user asks.</summary>
     Unavailable,
+
+    /// <summary>The lookup could not be completed (offline, timeout, rate limit). Tried again next time; not remembered.</summary>
+    Error,
 }
 
 public sealed record LyricsQuery(string Title, string Artist, string Album, TimeSpan Duration)
@@ -21,6 +24,8 @@ public sealed record LyricsQuery(string Title, string Artist, string Album, Time
 public sealed record LyricsResult(LyricsStatus Status, LyricsDocument? Document, string Source, string? Message = null)
 {
     public static LyricsResult Missing(string source, string? message = null) => new(LyricsStatus.Unavailable, null, source, message);
+
+    public static LyricsResult Failed(string source, string message) => new(LyricsStatus.Error, null, source, message);
 }
 
 /// <summary>
@@ -72,7 +77,11 @@ public sealed class LyricsService(IReadOnlyList<ILyricsProvider> providers)
                     break;
                 }
 
-                best ??= result;
+                // A failure of one provider must not hide "nothing found" from another, but a real answer beats a failure.
+                if (best is null || (best.Status == LyricsStatus.Error && result.Status != LyricsStatus.Error))
+                {
+                    best = result;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -80,7 +89,7 @@ public sealed class LyricsService(IReadOnlyList<ILyricsProvider> providers)
             }
             catch (Exception e)
             {
-                best ??= LyricsResult.Missing(provider.Name, e.Message);
+                best ??= LyricsResult.Failed(provider.Name, e.Message);
             }
         }
 
@@ -90,7 +99,12 @@ public sealed class LyricsService(IReadOnlyList<ILyricsProvider> providers)
             _cache.Clear();
         }
 
-        _cache[key] = best;
+        // A failed lookup (offline, rate limit) is not remembered, so the next song start or refresh tries again.
+        if (best.Status != LyricsStatus.Error)
+        {
+            _cache[key] = best;
+        }
+
         return best;
     }
 

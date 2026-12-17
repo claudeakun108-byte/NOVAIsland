@@ -34,6 +34,16 @@ public enum LyricsPlacement
     Panel,
 }
 
+/// <summary>What the idle pill (nothing playing) shows.</summary>
+public enum IdleStyle
+{
+    /// <summary>Only the small mark, blending into the top edge.</summary>
+    Minimal,
+
+    /// <summary>The mark and the time.</summary>
+    Clock,
+}
+
 /// <summary>How many lines the automatic lyrics under the pill show.</summary>
 public enum LyricsLines
 {
@@ -54,8 +64,8 @@ public sealed class AppSettings : ObservableObject
     private double _transparency = 0.5;
     private double _blur = 0.6;
     private double _overlay = 0.3;
-    private double _border = 0.5;
-    private double _highlight = 0.55;
+    private double _border = 0.4;
+    private double _highlight = 0.45;
     private double _shadow = 0.5;
     private double _animationSpeed = 1;
     private double _motion = 0.5;
@@ -78,6 +88,11 @@ public sealed class AppSettings : ObservableObject
     private bool _showVisualizer = true;
     private bool _showArtwork = true;
     private bool _showTitle = true;
+    private IdleStyle _idleStyle = IdleStyle.Minimal;
+    private bool _hoverExpand = true;
+    private bool _autoCollapse = true;
+    private double _autoCollapseDelay = 1.2;
+    private bool _onlineLyrics = true;
     private bool _showArtist = true;
     private bool _showClock = true;
     private LyricsLines _lyricsLines = LyricsLines.CurrentAndNext;
@@ -159,6 +174,21 @@ public sealed class AppSettings : ObservableObject
     public bool ShowVisualizer { get => _showVisualizer; set => Set(ref _showVisualizer, value); }
 
     public bool ShowArtwork { get => _showArtwork; set => Set(ref _showArtwork, value); }
+
+    /// <summary>Idle pill content: just the mark (default) or the mark and the time.</summary>
+    public IdleStyle IdleStyle { get => _idleStyle; set => Set(ref _idleStyle, Known(value)); }
+
+    /// <summary>The pointer entering the pill opens the panel by itself.</summary>
+    public bool HoverExpand { get => _hoverExpand; set => Set(ref _hoverExpand, value); }
+
+    /// <summary>The panel folds back into the pill after the pointer has left it.</summary>
+    public bool AutoCollapse { get => _autoCollapse; set => Set(ref _autoCollapse, value); }
+
+    /// <summary>Seconds the pointer may be away before the panel folds, 0.4-3.</summary>
+    public double AutoCollapseDelay { get => _autoCollapseDelay; set => Set(ref _autoCollapseDelay, Clamp(value, 0.4, 3, 1.2)); }
+
+    /// <summary>Look the song up on LRCLIB when a song starts. Sends title, artist, album and length to lrclib.net.</summary>
+    public bool OnlineLyrics { get => _onlineLyrics; set => Set(ref _onlineLyrics, value); }
 
     public bool ShowTitle { get => _showTitle; set => Set(ref _showTitle, value); }
 

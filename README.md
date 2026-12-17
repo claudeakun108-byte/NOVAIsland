@@ -2,7 +2,7 @@
 
 An original Dynamic Island-style desktop application for Windows.
 
-> **Status:** Stage 1 (UI, Windows media session, local LRC lyrics) passes CI on Windows. It has **not** been checked on the target device yet: see [DEVICE_VALIDATION.md](DEVICE_VALIDATION.md). A runnable build is the `NovaIsland-win-x64` artifact of the CI `build` workflow. Prayer times are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> **Status:** Stage 1 (UI, Windows media session, local LRC lyrics) passes CI on Windows. It has **not** been checked on the target device yet: see [DEVICE_VALIDATION.md](DEVICE_VALIDATION.md). A runnable build is the `NovaIsland-win-x64` artifact of the CI `build` workflow. Lyrics come from local .lrc files and, optionally, LRCLIB (see [LYRICS.md](LYRICS.md)). Prayer times are not built yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## What works today
 

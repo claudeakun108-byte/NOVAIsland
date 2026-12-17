@@ -40,7 +40,7 @@
         </Style.Triggers>
     </Style>
 </Grid.Style>
-                        <Button x:Name="HomeMusic" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowMusicCommand}"
+                        <Button x:Name="HomeMusic" Style="{StaticResource Button.Base}" Tag="18" Height="50" Command="{Binding ShowMusicCommand}"
         HorizontalContentAlignment="Stretch" AutomationProperties.Name="Musik">
     <DockPanel Margin="12,0,14,0">
         <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">
@@ -64,12 +64,12 @@
         </Style.Triggers>
     </Style>
 </Grid.Style>
-                        <Grid x:Name="HomeMusicCard" Height="118">
+                        <Grid x:Name="HomeMusicCard" Height="106">
                             <Border Style="{StaticResource Card}" CornerRadius="20" />
                             <Button x:Name="HomeMusicOpen" Style="{StaticResource Button.Base}" Tag="20" Command="{Binding ShowMusicCommand}" AutomationProperties.Name="Buka musik" />
-                            <Grid Margin="12,10,12,0" VerticalAlignment="Top" IsHitTestVisible="False">
+                            <Grid Margin="12,9,12,0" VerticalAlignment="Top" IsHitTestVisible="False">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Border Width="56" Height="56" CornerRadius="16" Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1" />
+                                <Border Width="52" Height="52" CornerRadius="15" Background="{DynamicResource Music.Artwork}" BorderBrush="{StaticResource Glass.CardRim}" BorderThickness="1" />
                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Music.Title}" Style="{StaticResource Text.Body}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock TextTrimming="CharacterEllipsis">
@@ -111,7 +111,7 @@
         </Style.Triggers>
     </Style>
 </Grid.Style>
-                        <Button x:Name="HomePrayer" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowPrayerCommand}"
+                        <Button x:Name="HomePrayer" Style="{StaticResource Button.Base}" Tag="18" Height="50" Command="{Binding ShowPrayerCommand}"
         HorizontalContentAlignment="Stretch" AutomationProperties.Name="Salat">
     <DockPanel Margin="12,0,14,0">
         <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">
@@ -135,7 +135,7 @@
         </Style.Triggers>
     </Style>
 </Grid.Style>
-                        <Button x:Name="HomePrayerPreview" Style="{StaticResource Button.Base}" Tag="18" Height="58" Command="{Binding ShowPrayerCommand}"
+                        <Button x:Name="HomePrayerPreview" Style="{StaticResource Button.Base}" Tag="18" Height="50" Command="{Binding ShowPrayerCommand}"
         HorizontalContentAlignment="Stretch" AutomationProperties.Name="Jadwal contoh">
     <DockPanel Margin="12,0,14,0">
         <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource Theme.AccentSoft}">

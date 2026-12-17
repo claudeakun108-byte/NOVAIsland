@@ -103,8 +103,10 @@ public static class ThemeBuilder
     public static (Rgb Accent, Rgb Tint) FromSource(Rgb source)
     {
         var (hue, saturation, _) = source.ToHsl();
-        return (Rgb.FromHsl(hue, Math.Clamp(saturation * 1.2, 0.5, 0.95), 0.7),
-            Rgb.FromHsl(hue, Math.Clamp(saturation, 0.22, 0.5), 0.24));
+        // The accent stays lively; the glass itself is only tinted. A strongly coloured body (a green or orange pill
+        // taken from a colourful wallpaper) tires the eye, so the body keeps the hue but little of the saturation.
+        return (Rgb.FromHsl(hue, Math.Clamp(saturation * 1.1, 0.45, 0.85), 0.72),
+            Rgb.FromHsl(hue, Math.Clamp(saturation * 0.55, 0.1, 0.28), 0.2));
     }
 
     private static byte ToSrgb(double linear)
