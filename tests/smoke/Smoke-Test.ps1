@@ -128,7 +128,10 @@ try {
     # Default settings: adaptive colours, wallpaper backdrop (visible in screenshots).
     Remove-Item $settings -ErrorAction SilentlyContinue
     $script:app = Start-Process $Exe -PassThru
-    Start-Sleep -Seconds 7
+    # A cold first start on a busy runner can take longer than a fixed wait; poll for the window instead.
+    $until = [DateTime]::UtcNow.AddSeconds(30)
+    while ([DateTime]::UtcNow -lt $until -and [Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island') -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Seconds 5
     Check 'process stays running' (-not $script:app.HasExited)
     $h = [Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')
     Check 'window exists' ($h -ne [IntPtr]::Zero)
