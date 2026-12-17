@@ -103,3 +103,19 @@ Not done / unverified: dark-text mode for light backgrounds (Light preset still 
 - Tidak ada provider lirik online (lisensi/ketentuan belum jelas). Arsitektur `ILyricsProvider` + `LyricsService` siap menambahkannya tanpa mengubah UI. Lirik otomatis dari internet TIDAK ada.
 - Pengujian sesi media di CI memakai pemutar uji (`tests/MediaFixture`) yang mendaftarkan sesi SMTC nyata, bukan Spotify/YouTube Music/VLC. Perlu uji manual dengan pemutar sungguhan.
 - Opsi "Lyrics Position" belum dibuat.
+
+## Tahap 1C — Penyempurnaan visual terinspirasi Poni & pengalaman musik (branch feature/stage-1c-poni-visual-refinement)
+
+Poni hanya referensi gaya; tidak ada kode/aset yang disalin.
+
+**Ukuran (default baru, semuanya bisa diubah di Setelan → Ukuran):**
+- Pill tertutup idle: 200×34 (sebelumnya 176×40). Lebar 140–320, tinggi 26–44.
+- Pill musik: sekitar 290×40 (lebar = 1,45× lebar tertutup, 260–380; sebelumnya 400×56). Tombol Prev/Next dipindah ke panel; di pill hanya Play/Pause.
+- Panel terbuka: tinggi dasar 252 (220–300); Musik/Lirik +36; Setelan 520. HostHeight 600.
+- Konten pill menyesuaikan lebar: jam → visualizer → artis → artwork dibuang berurutan; judul selalu ada.
+
+**Fitur yang benar-benar berfungsi (terverifikasi CI):** pengaturan tersimpan dan diterapkan (ukuran, kelengkungan, intensitas kaca, info pill tertutup, posisi lirik Di dalam pill / Di bawah pill / Panel terbuka), Restore Defaults, kartu musik di Beranda dengan kontrol, lirik tersembunyi tanpa mematikan deteksi musik.
+
+**Visualizer:** meter level keluaran audio perangkat default (IAudioMeterInformation) — level seluruh perangkat, bukan per aplikasi, tidak ada perekaman. Di CI hanya terverifikasi tidak crash dan diam saat senyap; respons terhadap audio nyata BELUM diuji.
+
+**Belum diverifikasi / perlu uji manual di ASUS X409FJ:** DPI 125%/150% (runner CI tidak bisa mengubah DPI, tidak ada screenshot 125%), multi-monitor, pemutar nyata (Spotify dsb.), perilaku visualizer dengan audio nyata, kesan visual kaca di layar fisik.
