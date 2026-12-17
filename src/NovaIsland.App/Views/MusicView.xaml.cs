@@ -22,6 +22,13 @@ public partial class MusicView : UserControl
 
     private void OnMusicChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MusicViewModel.CurrentLine) && PanelLyric.IsVisible && _animate())
+        {
+            PanelLyric.BeginAnimation(OpacityProperty,
+                new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            return;
+        }
+
         if (e.PropertyName is not (nameof(MusicViewModel.Artwork) or nameof(MusicViewModel.Title)) || !IsVisible || !_animate())
         {
             return;

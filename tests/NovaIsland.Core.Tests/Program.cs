@@ -1039,6 +1039,48 @@ Test("glass intensity strengthens or softens the material", () =>
     True(strong.Highlight > soft.Highlight && strong.Border > soft.Border, "stronger highlights and edges");
 });
 
+// ---- Stage 1D: static XAML validation (no WPF needed) ----
+Test("XAML files are well-formed with no duplicate names, keys or doubled Style", () =>
+{
+    var root = AppContext.BaseDirectory;
+    while (root is not null && !File.Exists(Path.Combine(root, "NovaIsland.slnx"))) { root = Path.GetDirectoryName(root); }
+    if (root is null) { throw new Exception("repository root not found"); }
+
+    var x = System.Xml.Linq.XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+    var files = Directory.GetFiles(Path.Combine(root, "src", "NovaIsland.App"), "*.xaml", SearchOption.AllDirectories);
+    if (files.Length < 10) { throw new Exception("expected the app XAML files, found " + files.Length); }
+
+    foreach (var file in files)
+    {
+        var doc = System.Xml.Linq.XDocument.Load(file);
+        var name = Path.GetFileName(file);
+
+        // x:Name must be unique per file, except inside templates (each template is its own name scope).
+        var names = doc.Descendants()
+            .Where(e => !e.Ancestors().Any(a => a.Name.LocalName is "ControlTemplate" or "DataTemplate"))
+            .Select(e => (string?)e.Attribute(x + "Name")).Where(n => n is not null)
+            .GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        if (names.Count > 0) { throw new Exception(name + ": duplicate x:Name " + string.Join(",", names)); }
+
+        // x:Key must be unique per resource dictionary owner.
+        foreach (var owner in doc.Descendants().Where(e => e.Name.LocalName.EndsWith(".Resources", StringComparison.Ordinal) || e.Name.LocalName == "ResourceDictionary"))
+        {
+            var keys = owner.Elements().Select(e => (string?)e.Attribute(x + "Key")).Where(k => k is not null)
+                .GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            if (keys.Count > 0) { throw new Exception(name + ": duplicate x:Key " + string.Join(",", keys)); }
+        }
+
+        // A Style attribute together with a <Type.Style> element is the "set more than once" compile error (MC3024).
+        foreach (var element in doc.Descendants().Where(e => e.Attribute("Style") is not null))
+        {
+            if (element.Elements().Any(c => c.Name.LocalName == element.Name.LocalName + ".Style"))
+            {
+                throw new Exception(name + ": " + element.Name.LocalName + " sets Style as attribute and as property element");
+            }
+        }
+    }
+});
+
 Console.WriteLine($"{total - failures}/{total} passed");
 return failures == 0 ? 0 : 1;
 

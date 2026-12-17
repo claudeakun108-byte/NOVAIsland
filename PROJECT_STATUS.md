@@ -119,3 +119,11 @@ Poni hanya referensi gaya; tidak ada kode/aset yang disalin.
 **Visualizer:** meter level keluaran audio perangkat default (IAudioMeterInformation) — level seluruh perangkat, bukan per aplikasi, tidak ada perekaman. Di CI hanya terverifikasi tidak crash dan diam saat senyap; respons terhadap audio nyata BELUM diuji.
 
 **Belum diverifikasi / perlu uji manual di ASUS X409FJ:** DPI 125%/150% (runner CI tidak bisa mengubah DPI, tidak ada screenshot 125%), multi-monitor, pemutar nyata (Spotify dsb.), perilaku visualizer dengan audio nyata, kesan visual kaca di layar fisik.
+
+## Tahap 1D — Poles akhir, pembersihan XAML, kesiapan perangkat (branch feature/stage-1d-final-polish)
+
+- Audit XAML (tes statis baru di Core.Tests): tidak ada x:Name/x:Key ganda dan tidak ada Style ganda di seluruh XAML. Duplicate Style di MusicView (MC3024, `PanelLyric` punya atribut `Style` sekaligus `TextBlock.Style`) sudah diperbaiki di Tahap 1C dengan menghapus atribut dan mempertahankan satu Style berbasis `Text.Body`; tes baru menjaga agar tidak muncul lagi.
+- `HomeLyric` tetap bernama `HomeLyric` (satu-satunya deklarasi + dipakai smoke test). Baru: transisi fade saat baris berganti (Beranda dan halaman Musik), tidak ada animasi saat tersembunyi atau gerak dikurangi.
+- Visualizer di pill meredup saat jeda. Sumbernya tetap level keluaran audio sistem (perangkat default), bukan per aplikasi.
+- Lencana "LIRIK CONTOH" tidak lagi menempel ke tepi panel.
+- Tetap perlu uji di ASUS X409FJ: DPI 125/150%, multi-monitor, sleep/resume, pemutar nyata, visualizer dengan audio nyata.
