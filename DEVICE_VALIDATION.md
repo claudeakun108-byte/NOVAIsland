@@ -43,6 +43,11 @@ Isi status hanya `PASS`, `FAIL`, atau `NOT TESTED`.
 3. Ganti lagu: lirik reset (tidak ada sisa baris lagu sebelumnya). Seek: lirik menyusul.
 4. Matikan lirik: musik tetap terdeteksi. File rusak/kosong: pesan "Lyrics unavailable", tidak crash.
 
+### C2. Lirik online dan hover (Tahap 1F)
+1. Setelan → Musik: "Cari lirik online" menyala. Putar lagu populer tanpa file LRC: status "Mencari…" lalu lirik tersinkron muncul. Matikan opsi: lirik online berhenti dicari; tutup Wi-Fi: pesan "Lirik belum bisa diambil", nyalakan Wi-Fi: dicoba lagi otomatis.
+2. Hover: diamkan kursor di pill ±0,2 dtk → panel terbuka; geser kursor ke panel → tetap terbuka; pergi → menutup setelah jeda. Lewati pill cepat → tidak terbuka. Coba juga dengan touchpad. Matikan "Buka saat kursor masuk" / "Tutup otomatis" di Setelan → Umum.
+3. Idle: pill hanya tanda N; opsi "Dengan jam" menambah jam.
+
 ### D. Visualizer dengan audio nyata
 1. Putar musik keras dengan keluaran default (speaker/headphone). Empat batang di pill bergerak mengikuti level.
 2. Jeda: batang diam dan meredup. Matikan di Setelan → Musik: batang hilang.
@@ -86,6 +91,9 @@ Semua baris tetap `NOT TESTED` sampai diuji di ASUS X409FJ.
 | C4 | Posisi lirik: Panel terbuka | NOT TESTED | | |
 | C5 | Reset lirik saat ganti lagu / seek | NOT TESTED | | |
 | C6 | Sembunyikan lirik; file rusak/kosong | NOT TESTED | | |
+| C7 | Lirik online (LRCLIB) untuk lagu populer; offline/retry | NOT TESTED | | |
+| C8 | Hover buka / auto-collapse / opsi dimatikan | NOT TESTED | | |
+| C9 | Idle minimal dan opsi jam | NOT TESTED | | |
 | D1 | Visualizer bergerak dengan audio nyata | NOT TESTED | | |
 | D2 | Visualizer diam saat jeda; dapat dimatikan | NOT TESTED | | |
 | E1 | DPI 100% | NOT TESTED | | |
