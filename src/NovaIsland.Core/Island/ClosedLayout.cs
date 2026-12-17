@@ -35,6 +35,7 @@ public static class ClosedLayout
         return new ClosedContent(artwork, title || !artist, artist, clock, visualizer, Math.Max(0, Text()));
     }
 
-    /// <summary>The idle pill: the mark, and the clock when it fits.</summary>
-    public static bool IdleClock(double width, AppSettings settings) => settings.ShowClock && width >= 140;
+    /// <summary>The idle pill: the mark, and the clock only when the user chose that and it fits.</summary>
+    public static bool IdleClock(double width, AppSettings settings) =>
+        settings.IdleStyle == IdleStyle.Clock && settings.ShowClock && width >= 140;
 }

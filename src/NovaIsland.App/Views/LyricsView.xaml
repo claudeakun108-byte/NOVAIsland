@@ -47,12 +47,13 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Music.LyricsStatus}" Value="Searching"><Setter Property="Text" Value="Mencari lirik…" /></DataTrigger>
                                 <DataTrigger Binding="{Binding Music.LyricsStatus}" Value="Unavailable"><Setter Property="Text" Value="Lyrics unavailable" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Music.LyricsStatus}" Value="Error"><Setter Property="Text" Value="Lirik belum bisa diambil" /></DataTrigger>
                             </Style.Triggers>
                         </Style></TextBlock.Style>
                     </TextBlock>
                     <TextBlock x:Name="LyricsReason" Text="{Binding Music.LyricsMessage}" Style="{StaticResource Text.Muted}" Margin="0,6,0,0"
                                HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
-                    <TextBlock Text="Lirik hanya dibaca dari file .lrc yang Anda pilih. Tidak ada pencarian online." Style="{StaticResource Text.Muted}"
+                    <TextBlock Text="Sumber: file .lrc yang Anda pilih, lalu LRCLIB bila pencarian online menyala di Setelan → Musik." Style="{StaticResource Text.Muted}"
                                Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
                                Visibility="{Binding Music.LyricsUnavailable, Converter={StaticResource Show}}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"

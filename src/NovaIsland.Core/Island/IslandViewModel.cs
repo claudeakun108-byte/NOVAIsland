@@ -48,7 +48,7 @@ public sealed class IslandViewModel : ObservableObject
             if (e.PropertyName is nameof(AppSettings.ShowLyrics) or nameof(AppSettings.LyricsLines)
                 or nameof(AppSettings.LyricsFontSize) or nameof(AppSettings.LyricsPlacement)
                 or nameof(AppSettings.ShowArtwork) or nameof(AppSettings.ShowTitle) or nameof(AppSettings.ShowArtist)
-                or nameof(AppSettings.ShowClock) or nameof(AppSettings.ShowVisualizer)
+                or nameof(AppSettings.ShowClock) or nameof(AppSettings.ShowVisualizer) or nameof(AppSettings.IdleStyle)
                 or nameof(AppSettings.ClosedWidth) or nameof(AppSettings.ClosedHeight) or nameof(AppSettings.CompactScale)
                 or nameof(AppSettings.ExpandedHeight) or nameof(AppSettings.CornerCurve))
             {

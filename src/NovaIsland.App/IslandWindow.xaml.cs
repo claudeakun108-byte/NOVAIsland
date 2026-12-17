@@ -38,6 +38,10 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _ticker = new();
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    // One-shot: armed only while a hover-open or auto-collapse is pending, so an idle island has no timer running.
+    private readonly DispatcherTimer _hoverTimer = new();
+    private readonly HoverBehavior _hover;
+    private readonly HttpClient _http = new();
     private readonly OutsideClickWatcher _outsideClick;
     private readonly CpuMeter _cpu = new();
     private FullScreenWatcher? _fullScreen;
@@ -79,8 +83,19 @@ public partial class IslandWindow : Window
         // Music: the Windows media session, and lyrics from .lrc files the user chose.
         var settings = viewModel.Settings;
         _localLyrics = new LocalLrcProvider(() => settings.LyricsFolder, key => settings.LrcFiles.GetValueOrDefault(key));
+        // Local files first (the user's own choice wins), then LRCLIB when switched on.
+        // NOVA_LYRICS_ENDPOINT only exists so the smoke test can point the provider at a local stand-in server.
+        var lrclib = new LrclibProvider(_http, () => settings.OnlineLyrics, Environment.GetEnvironmentVariable("NOVA_LYRICS_ENDPOINT"));
         _lyricsCoordinator = new LyricsCoordinator(
-            viewModel.Music, new LyricsService([_localLyrics]), e => _log.Error("Lyrics lookup failed", e));
+            viewModel.Music, new LyricsService([_localLyrics, lrclib]), e => _log.Error("Lyrics lookup failed", e));
+
+        _hover = new HoverBehavior(viewModel, () => _keyboardMode || _dialogOpen || Mouse.LeftButton == MouseButtonState.Pressed);
+        _hoverTimer.Tick += (_, _) =>
+        {
+            _hoverTimer.Stop();
+            _hover.Tick(DateTime.UtcNow);
+            ScheduleHover();
+        };
         _media = new MediaSession(log, OnMediaChanged);
         viewModel.Music.AttachController(_media);
         viewModel.Music.LoadLrcRequested += ChooseLrcFile;
@@ -101,9 +116,25 @@ public partial class IslandWindow : Window
         _viewModel.Prayer.PropertyChanged += OnModuleChanged;
         _viewModel.Settings.PropertyChanged += OnSettingChanged;
 
-        View.Island.MouseEnter += (_, _) => _noticeTimer.Stop();
+        // NOVA_DISABLE_HOVER exists only so the scripted smoke test is not raced by hover-opening.
+        var hoverEnabled = Environment.GetEnvironmentVariable("NOVA_DISABLE_HOVER") != "1";
+        View.Island.MouseEnter += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            if (hoverEnabled)
+            {
+                _hover.PointerEntered(DateTime.UtcNow);
+                ScheduleHover();
+            }
+        };
         View.Island.MouseLeave += (_, _) =>
         {
+            if (hoverEnabled)
+            {
+                _hover.PointerLeft(DateTime.UtcNow);
+                ScheduleHover();
+            }
+
             if (_viewModel.State == IslandState.Notification)
             {
                 _noticeTimer.Start();
@@ -205,7 +236,10 @@ public partial class IslandWindow : Window
         _backdrop?.Dispose();
         _media.Dispose();
         _audio.Dispose();
+        _hoverTimer.Stop();
+        _hover.Dispose();
         _lyricsCoordinator.Dispose();
+        _http.Dispose();
         if (_source is not null)
         {
             NativeMethods.UnregisterHotKey(_source.Handle, HotKeyId);
@@ -318,6 +352,7 @@ public partial class IslandWindow : Window
         }
 
         var state = _viewModel.State;
+        ScheduleHover();
         View.Show(state, animate: true);
         _log.Info($"State: {state}");
 
@@ -449,8 +484,27 @@ public partial class IslandWindow : Window
         }
     }
 
+    private void ScheduleHover()
+    {
+        if (_hover.NextDue is not { } due)
+        {
+            _hoverTimer.Stop();
+            return;
+        }
+
+        _hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, (due - DateTime.UtcNow).TotalMilliseconds));
+        _hoverTimer.Start();
+    }
+
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AppSettings.OnlineLyrics))
+        {
+            // Switching the online source on or off applies to the song that is playing now.
+            _viewModel.Music.MarkSearching();
+            _lyricsCoordinator.Refresh();
+        }
+
         _saveTimer.Stop();
         _saveTimer.Start();
 
@@ -864,7 +918,14 @@ public partial class IslandWindow : Window
     }
 
     private void OnNetworkChanged(object? sender, NetworkAvailabilityEventArgs e) =>
-        Dispatcher.BeginInvoke(() => _viewModel.ApplyNetwork(e.IsAvailable));
+        Dispatcher.BeginInvoke(() =>
+        {
+            _viewModel.ApplyNetwork(e.IsAvailable);
+            if (e.IsAvailable && _viewModel.Music.LyricsFailed)
+            {
+                _lyricsCoordinator.Refresh(); // the lookup failed for lack of a connection; try again now
+            }
+        });
 
     private void RefreshClock()
     {

@@ -28,6 +28,8 @@ New-Item -ItemType Directory -Force -Path $data | Out-Null
 $savedSettings = if (Test-Path $settings) { Get-Content $settings -Raw }
 Remove-Item $log -ErrorAction SilentlyContinue
 $script:failed = 0
+# Hover-open and auto-collapse would race with the scripted clicks; they are tested in their own block below.
+$env:NOVA_DISABLE_HOVER = '1'
 $script:app = $null
 
 function Check([string]$name, [bool]$ok) {
@@ -350,6 +352,34 @@ try {
     Click 'QuitButton'
     Check 'clean exit with live backdrop' ($script:app.WaitForExit(10000))
 
+    # ---- Hover and auto-collapse (real pointer movement; the hook that disables them is off here) ----
+    Remove-Item Env:NOVA_DISABLE_HOVER
+    Remove-Item $settings -ErrorAction SilentlyContinue
+    $script:app = Start-Process $Exe -PassThru
+    Start-Sleep -Seconds 6
+    $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $pill = (Find-Element 'CompactButton').Current.BoundingRectangle
+    $px = [int]($pill.X + $pill.Width / 2); $py = [int]($pill.Y + $pill.Height / 2)
+    $away = { [void][Nova.Win32]::SetCursorPos($work.Left + 40, $work.Bottom - 120) }
+    & $away; Start-Sleep -Seconds 1
+    Shot '27-idle-minimal'
+    $e0 = Count-Log 'Island expanded'; $c0 = Count-Log 'Island collapsed'
+    [void][Nova.Win32]::SetCursorPos($px, $py); Start-Sleep -Milliseconds 30
+    & $away; Start-Sleep -Seconds 1
+    Check 'HOVER: crossing the pill without stopping opens nothing' ((Count-Log 'Island expanded') -eq $e0)
+    [void][Nova.Win32]::SetCursorPos($px, $py); Start-Sleep -Seconds 1
+    Check 'HOVER: resting the pointer on the pill opens the panel by itself' ((Count-Log 'Island expanded') -eq ($e0 + 1))
+    Shot '28-hover-expanded'
+    [void][Nova.Win32]::SetCursorPos($px, $py + 110); Start-Sleep -Seconds 3
+    Check 'HOVER: the panel stays open while the pointer is over it' ((Count-Log 'Island collapsed') -eq $c0)
+    & $away; Start-Sleep -Milliseconds 500
+    Check 'AUTO-COLLAPSE: not at once, so moving between pill and panel does not flicker' ((Count-Log 'Island collapsed') -eq $c0)
+    Start-Sleep -Seconds 2
+    Check 'AUTO-COLLAPSE: folds back into the pill after the pointer left' ((Count-Log 'Island collapsed') -eq ($c0 + 1))
+    Check 'HOVER: the app is still running and the pill is back' (-not $script:app.HasExited -and $null -ne (Find-Element 'CompactButton'))
+    $script:app.Kill(); $script:app.WaitForExit(5000) | Out-Null
+    $env:NOVA_DISABLE_HOVER = '1'
+
     # ---- Real Windows media session: a fixture player publishes an SMTC session (no sound) ----
     if ($Fixture -and (Test-Path $Fixture)) {
         $lrcDir = New-Item -ItemType Directory -Force -Path (Join-Path $out 'lyrics')
@@ -363,6 +393,13 @@ try {
         $fixtureLog = Join-Path $out 'fixture.log'
         Remove-Item $fixtureLog -ErrorAction SilentlyContinue
 
+        # A local stand-in for LRCLIB (NOT the real service) so the app's real HTTP path can be exercised offline.
+        $mockLog = Join-Path (Resolve-Path $out).Path 'lyrics-mock.log'
+        Remove-Item $mockLog -ErrorAction SilentlyContinue
+        $mock = Start-Process $shell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'LyricsMock.ps1'), '-Port', '8765', '-Log', $mockLog -PassThru -WindowStyle Hidden
+        $env:NOVA_LYRICS_ENDPOINT = 'http://127.0.0.1:8765'
+        for ($i = 0; $i -lt 20; $i++) { try { Invoke-WebRequest 'http://127.0.0.1:8765/api/search' -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
+        Remove-Item $mockLog -ErrorAction SilentlyContinue
         $script:app = Start-Process $Exe -PassThru
         Start-Sleep -Seconds 4
         Check 'no media session: the pill stays idle' ((Count-Log 'Media: Playing') -eq 0)
@@ -431,7 +468,32 @@ try {
             Start-Sleep -Seconds 1
             Shot '20-music-page-live'
             Click 'LyricsButton'
-            Check 'LYRICS UNAVAILABLE: a song without a file offers to load one' ($null -ne (Find-Element 'LoadLrcButton'))
+            $head = Find-Element 'LyricsHeadline'
+            Check 'LYRICS LOADING: the page says it is searching' ($null -ne $head -and $head.Current.Name -like 'Mencari*')
+            Shot '29-lyrics-loading'
+            function Wait-Element([string]$id, [int]$seconds = 15) {
+                $until = [DateTime]::UtcNow.AddSeconds($seconds)
+                while ([DateTime]::UtcNow -lt $until -and $null -eq (Find-Element $id)) { Start-Sleep -Milliseconds 400 }
+                Find-Element $id
+            }
+            Check 'LYRICS ERROR: a failed lookup (mock server answers 500) offers to try again' ($null -ne (Wait-Element 'SearchLyricsButton'))
+            $head = Find-Element 'LyricsHeadline'
+            Check 'LYRICS ERROR: the page says the lyrics could not be fetched, not "not found"' ($null -ne $head -and $head.Current.Name -like 'Lirik belum bisa*')
+            Shot '30-lyrics-error'
+            Click 'SearchLyricsButton'
+            $until = [DateTime]::UtcNow.AddSeconds(15)
+            while ([DateTime]::UtcNow -lt $until -and $null -ne (Find-Element 'LyricsHeadline')) { Start-Sleep -Milliseconds 400 }
+            Check 'LYRICS FOUND (via the mock server): a retry finds synced lyrics and the status text goes away' ($null -eq (Find-Element 'LyricsHeadline') -and $null -eq (Find-Element 'LoadLrcButton'))
+            Shot '31-lyrics-found-mock-server'
+            $mockText = if (Test-Path $mockLog) { Get-Content $mockLog -Raw } else { '' }
+            Check 'ONLINE PROVIDER: sends title, artist and length to the endpoint; the song with a local file is never sent' ($mockText -match 'track_name=Fixture%20Song%20Two&artist_name=Fixture%20Artist' -and $mockText -match 'duration=' -and $mockText -notmatch 'track_name=Fixture%20Song&')
+            Click 'NavSettings'
+            Click 'TabMusic'
+            Click 'OnlineLyricsToggle'
+            Check 'online lyrics option is saved' ((Saved) -match '"OnlineLyrics": false')
+            Click 'NavMusic'
+            Click 'LyricsButton'
+            Check 'LYRICS UNAVAILABLE: with online lookup off, a song without a file offers to load one' ($null -ne (Wait-Element 'LoadLrcButton' 8))
             Shot '21-lyrics-unavailable'
             Click-Outside
 
@@ -441,6 +503,8 @@ try {
         }
         finally {
             if (-not $player.HasExited) { Stop-Process -Id $player.Id -Force }
+            if ($mock -and -not $mock.HasExited) { Stop-Process -Id $mock.Id -Force }
+            Remove-Item Env:NOVA_LYRICS_ENDPOINT -ErrorAction SilentlyContinue
         }
         Check 'closed player: pill is idle and the app keeps running' (-not $script:app.HasExited)
         Click 'CompactButton'
@@ -458,8 +522,16 @@ try {
         Set-Slider 'GlassIntensitySlider' 1.4
         Shot '26-settings-glass-intensity'
         Check 'glass intensity is saved' ((Saved) -match '"GlassIntensity": 1.4')
+        Click 'TabGeneral'
+        Shot '32-settings-general'
+        Click 'IdleStyleClock'
+        Click 'HoverExpandToggle'
+        Click 'AutoCollapseToggle'
+        Set-Slider 'AutoCollapseDelaySlider' 2
+        Check 'idle style, hover and auto-collapse options are saved' ((Saved) -match '"IdleStyle": "Clock"' -and (Get-Content $settings -Raw) -match '"HoverExpand": false' -and (Get-Content $settings -Raw) -match '"AutoCollapse": false' -and (Get-Content $settings -Raw) -match '"AutoCollapseDelay": 2')
         Click 'TabBackground'
         Click 'ResetButton'
+        Check 'Restore Defaults brings the idle, hover and lyrics options back' ((Saved) -match '"IdleStyle": "Minimal"' -and (Get-Content $settings -Raw) -match '"HoverExpand": true' -and (Get-Content $settings -Raw) -match '"AutoCollapse": true' -and (Get-Content $settings -Raw) -match '"OnlineLyrics": true')
         Check 'Restore Defaults brings the new options back' ((Saved) -match '"ClosedWidth": 200' -and (Get-Content $settings -Raw) -match '"ShowClock": true' -and (Get-Content $settings -Raw) -match '"GlassIntensity": 1[,\r\n]')
         Click 'TabGeneral'
         Click 'QuitButton'
