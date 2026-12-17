@@ -4,14 +4,17 @@ Last updated: 2026-12-14
 
 ## Current state
 
+Last verified: 2026-12-17 (Stage 1E, CI only)
+
 | Item | State |
 |---|---|
-| Stage 1 and 1A (UI redesign) | On `feature/stage-1`, in review (PR #1) |
+| Stage 1–1D | PR #1 → #2 → #3 → #4 (stacked), all open, none merged; `main` untouched |
 | Build on Windows (CI, .NET 10) | Passing |
-| Unit tests | 23 of 23 passing |
-| UI smoke test (CI) | Passing |
-| Manual check on the target device | **Not done** |
-| 1B Music, 1C Prayer, 1D Integration | Not started; only labelled previews exist |
+| Unit tests | 71 of 71 passing |
+| UI smoke test (CI, real SMTC fixture) | Passing |
+| Runnable Windows build | CI artifact `NovaIsland-win-x64` (self-contained zip) |
+| Manual check on the ASUS X409FJ | **Not done: every item in [DEVICE_VALIDATION.md](DEVICE_VALIDATION.md) is NOT TESTED** |
+| Stage 2 | Not started; waits for device results or explicit approval |
 
 ## Roles
 
@@ -127,3 +130,10 @@ Poni hanya referensi gaya; tidak ada kode/aset yang disalin.
 - Visualizer di pill meredup saat jeda. Sumbernya tetap level keluaran audio sistem (perangkat default), bukan per aplikasi.
 - Lencana "LIRIK CONTOH" tidak lagi menempel ke tepi panel.
 - Tetap perlu uji di ASUS X409FJ: DPI 125/150%, multi-monitor, sleep/resume, pemutar nyata, visualizer dengan audio nyata.
+
+## Tahap 1E — Persiapan validasi perangkat (branch feature/stage-1e-device-validation)
+
+- Job CI baru `package`: publish self-contained win-x64, cek aplikasi hasil publish tetap hidup 8 detik, zip, unggah sebagai artifact `NovaIsland-win-x64` (30 hari).
+- `DEVICE_VALIDATION.md`: langkah uji manual dan tabel hasil. Semua pengujian fisik berstatus NOT TESTED — tidak ada hasil perangkat yang diklaim.
+- Bagian "Current state" di atas diperbarui (sebelumnya usang: 23 tes, musik "belum dibuat").
+- Bagian "Known limitations" lama di atas berasal dari Tahap 1A; yang masih berlaku: pilihan monitor tidak diingat setelah restart bila belum diubah, tidak ada tray/start with Windows. Musik/lirik kini nyata (lihat Tahap 1A.4 Part B), bukan pratinjau.
