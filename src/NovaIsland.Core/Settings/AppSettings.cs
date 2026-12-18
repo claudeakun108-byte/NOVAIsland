@@ -44,6 +44,32 @@ public enum IdleStyle
     Clock,
 }
 
+/// <summary>What the minimal lyrics pill shows when a song has no lyrics.</summary>
+public enum LyricsNotFound
+{
+    /// <summary>A short, muted status.</summary>
+    Status,
+
+    /// <summary>Title and artist.</summary>
+    Title,
+
+    /// <summary>Only the small mark, as when idle.</summary>
+    Idle,
+}
+
+/// <summary>Ready-made glass materials. Picking one sets the glass sliders; they can be adjusted afterwards.</summary>
+public enum GlassProfile
+{
+    /// <summary>Very transparent, hardly tinted, minimal edge and glow.</summary>
+    Subtle,
+
+    /// <summary>Visible but natural glass with soft highlights.</summary>
+    Balanced,
+
+    /// <summary>More blur, highlight and depth; still restrained.</summary>
+    Premium,
+}
+
 /// <summary>How many lines the automatic lyrics under the pill show.</summary>
 public enum LyricsLines
 {
@@ -61,12 +87,18 @@ public sealed class AppSettings : ObservableObject
     private string? _imagePath;
     private string _backgroundColor = "#4A5A8C";
     private string _accentColor = "auto";
-    private double _transparency = 0.5;
+    private double _transparency = 0.6;
     private double _blur = 0.6;
-    private double _overlay = 0.3;
-    private double _border = 0.4;
-    private double _highlight = 0.45;
-    private double _shadow = 0.5;
+    private double _overlay = 0.2;
+    private double _border = 0.3;
+    private double _highlight = 0.4;
+    private double _shadow = 0.45;
+    private GlassProfile _glassProfile = GlassProfile.Balanced;
+    private bool _minimalLyricsIdle = true;
+    private double _lyricsTransition = 0.25;
+    private LyricsNotFound _lyricsNotFound = LyricsNotFound.Status;
+    private double _performanceInterval = 2;
+    private bool _showDiskNetwork = true;
     private double _animationSpeed = 1;
     private double _motion = 0.5;
     private bool _reducedMotion;
@@ -113,7 +145,57 @@ public sealed class AppSettings : ObservableObject
     /// <summary>"auto" follows the background; otherwise a "#RRGGBB" colour.</summary>
     public string AccentColor { get => _accentColor; set => Set(ref _accentColor, value ?? "auto"); }
 
-    public double Transparency { get => _transparency; set => Set(ref _transparency, Unit(value)); }
+    public double Transparency
+    {
+        get => _transparency;
+        set
+        {
+            if (Set(ref _transparency, Unit(value)))
+            {
+                Raise(nameof(GlassOpacity));
+            }
+        }
+    }
+
+    /// <summary>How solid the glass body is, 0 (clear) to 1 (dense). The inverse view of <see cref="Transparency"/>.</summary>
+    [JsonIgnore]
+    public double GlassOpacity { get => 1 - _transparency; set => Transparency = 1 - Unit(value); }
+
+    /// <summary>The material last picked. It is a label only; the sliders hold the real values.</summary>
+    public GlassProfile GlassProfile { get => _glassProfile; set => Set(ref _glassProfile, Known(value)); }
+
+    /// <summary>Sets every glass slider to the chosen material.</summary>
+    public void ApplyGlassProfile(GlassProfile profile)
+    {
+        var (transparency, overlay, border, highlight, shadow, blur, intensity) = profile switch
+        {
+            GlassProfile.Subtle => (0.78, 0.08, 0.18, 0.25, 0.28, 0.4, 0.85),
+            GlassProfile.Premium => (0.52, 0.22, 0.42, 0.6, 0.6, 0.85, 1.15),
+            _ => (0.6, 0.2, 0.3, 0.4, 0.45, 0.6, 1.0),
+        };
+        Transparency = transparency;
+        Overlay = overlay;
+        Border = border;
+        Highlight = highlight;
+        Shadow = shadow;
+        Blur = blur;
+        GlassIntensity = intensity;
+        GlassProfile = Known(profile);
+    }
+
+    /// <summary>Compact pill while music plays: only the line being sung (no artwork, title or controls).</summary>
+    public bool MinimalLyricsIdle { get => _minimalLyricsIdle; set => Set(ref _minimalLyricsIdle, value); }
+
+    /// <summary>Seconds a lyric line takes to fade in, 0.1-0.6.</summary>
+    public double LyricsTransition { get => _lyricsTransition; set => Set(ref _lyricsTransition, Clamp(value, 0.1, 0.6, 0.25)); }
+
+    public LyricsNotFound LyricsNotFound { get => _lyricsNotFound; set => Set(ref _lyricsNotFound, Known(value)); }
+
+    /// <summary>Seconds between Performance samples while the page is open, 1-5.</summary>
+    public double PerformanceInterval { get => _performanceInterval; set => Set(ref _performanceInterval, Clamp(value, 1, 5, 2)); }
+
+    /// <summary>Show the disk and network section of the Performance page.</summary>
+    public bool ShowDiskNetwork { get => _showDiskNetwork; set => Set(ref _showDiskNetwork, value); }
 
     public double Blur { get => _blur; set => Set(ref _blur, Unit(value)); }
 

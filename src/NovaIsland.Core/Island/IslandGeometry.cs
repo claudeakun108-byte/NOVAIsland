@@ -8,6 +8,7 @@ public enum IslandState
     Lyrics,
     Prayer,
     System,
+    Performance,
     Settings,
     Notification,
 }
@@ -21,6 +22,9 @@ public enum CompactActivity
 
     /// <summary>The music pill with the lyrics strip grown downwards under it.</summary>
     MusicLyrics,
+
+    /// <summary>Minimal lyrics idle: a slim pill that holds only the line being sung.</summary>
+    MusicMinimal,
 }
 
 public readonly record struct IslandShape(double Width, double Height, double Radius);
@@ -45,6 +49,9 @@ public static class IslandGeometry
     public const double TopMargin = 8;
 
     public const double DefaultWidth = 620;
+
+    /// <summary>Height of the Performance dashboard (header included).</summary>
+    public const double PerformanceHeight = 448;
 
     /// <summary>Height of the header (logo, navigation, close) shared by every expanded page.</summary>
     public const double HeaderHeight = 58;
@@ -72,6 +79,7 @@ public static class IslandGeometry
             IslandState.Lyrics => new(expandedWidth, height + 36, radius),
             IslandState.Prayer => new(expandedWidth, height + 10, radius),
             IslandState.System => new(expandedWidth, height, radius),
+            IslandState.Performance => new(expandedWidth, PerformanceHeight, radius),
             IslandState.Settings => new(expandedWidth, 520, radius),
             IslandState.Notification => new(360, 60, 30),
             _ => throw new ArgumentOutOfRangeException(nameof(state)),
@@ -92,6 +100,7 @@ public static class IslandGeometry
         var (width, height) = activity switch
         {
             CompactActivity.Music => (ClosedLayout.MusicWidth(closedWidth), musicHeight),
+            CompactActivity.MusicMinimal => (ClosedLayout.MusicWidth(closedWidth), closedHeight),
             CompactActivity.MusicLyrics => (ClosedLayout.MusicWidth(closedWidth) + 30, musicHeight + lyricsHeight),
             CompactActivity.Prayer => (closedWidth + 64, closedHeight),
             _ => (closedWidth, closedHeight),
