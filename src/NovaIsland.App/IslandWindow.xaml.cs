@@ -17,6 +17,7 @@ using NovaIsland.App.Theming;
 using NovaIsland.Core.Island;
 using NovaIsland.Core.Logging;
 using NovaIsland.Core.Music;
+using NovaIsland.Core.Performance;
 using NovaIsland.Core.Prayer;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
@@ -45,6 +46,9 @@ public partial class IslandWindow : Window
     private readonly HttpClient _http = new();
     private readonly OutsideClickWatcher _outsideClick;
     private readonly CpuMeter _cpu = new();
+    private readonly WindowsPerformanceSource _performance = new();
+    private readonly DispatcherTimer _performanceTimer = new();
+    private bool _performanceBusy;
     private FullScreenWatcher? _fullScreen;
     private LiveBackdrop? _backdrop;
     private HwndSource? _source;
@@ -142,6 +146,8 @@ public partial class IslandWindow : Window
                 _noticeTimer.Start();
             }
         };
+        _performanceTimer.Tick += OnPerformanceTick;
+        _viewModel.Performance.ActiveChanged += OnPerformanceActive;
         View.SystemPage.DisplayButton.Click += (_, _) => MoveToNextMonitor();
         View.SettingsPage.DisplayButton.Click += (_, _) => MoveToNextMonitor();
         View.SettingsPage.ResetButton.Click += (_, _) =>
@@ -223,8 +229,51 @@ public partial class IslandWindow : Window
         Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Background);
     }
 
+    /// <summary>Sampling exists only while the Performance page is open: Open on entry, Close (counters released) on exit.</summary>
+    private void OnPerformanceActive(bool active)
+    {
+        _performanceTimer.Stop();
+        if (!active)
+        {
+            _performance.Close();
+            return;
+        }
+
+        _performance.Open();
+        // First reading shortly after opening (rates need two readings), then at the configured interval.
+        _performanceTimer.Interval = TimeSpan.FromMilliseconds(700);
+        _performanceTimer.Start();
+    }
+
+    private async void OnPerformanceTick(object? sender, EventArgs e)
+    {
+        _performanceTimer.Interval = TimeSpan.FromSeconds(_viewModel.Settings.PerformanceInterval);
+        if (_performanceBusy || Visibility != Visibility.Visible || !_viewModel.Performance.Active)
+        {
+            return;
+        }
+
+        _performanceBusy = true;
+        try
+        {
+            var snapshot = await Task.Run(_performance.Sample);
+            _viewModel.Performance.Apply(snapshot);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Performance sample failed", ex);
+        }
+        finally
+        {
+            _performanceBusy = false;
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
+        _performanceTimer.Stop();
+        _viewModel.Performance.ActiveChanged -= OnPerformanceActive;
+        _performance.Close();
         _clock.Stop();
         _ticker.Stop();
         _noticeTimer.Stop();

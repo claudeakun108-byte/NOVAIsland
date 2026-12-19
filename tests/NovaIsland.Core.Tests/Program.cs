@@ -2,6 +2,7 @@ using NovaIsland.Core.Island;
 using NovaIsland.Core.Logging;
 using NovaIsland.Core.Music;
 using NovaIsland.Core.Mvvm;
+using NovaIsland.Core.Performance;
 using NovaIsland.Core.Prayer;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
@@ -300,13 +301,14 @@ Test("wallpaper sampling follows the screen position", () =>
         .Select(i => (i % 200) < 100 ? unchecked((int)0xFFFF0000) : unchecked((int)0xFF0000FF)).ToArray();
     var left = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 100, 0, 400, 100, 8, 2, 0);
     var right = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 1500, 0, 400, 100, 8, 2, 0);
-    True(left.All(p => p == unchecked((int)0xFFFF0000)), "left");
-    True(right.All(p => p == unchecked((int)0xFF0000FF)), "right");
+    // Colour is toned down, so compare which channel dominates rather than the exact value.
+    True(left.All(p => ((p >> 16) & 255) > (p & 255) + 40), "left");
+    True(right.All(p => (p & 255) > ((p >> 16) & 255) + 40), "right");
 });
 
 Test("activity changes the compact pill", () =>
 {
-    var vm = new IslandViewModel();
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
     var idle = vm.Shape.Width;
     var raised = 0;
     vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(vm.Activity) ? 1 : 0;
@@ -324,6 +326,15 @@ Test("backdrop blur keeps a flat colour and shrinks the image", () =>
     var result = BackdropBlur.Process(source, 64, 32);
     Equal(8 * 4, result.Length);
     True(result.All(p => p == unchecked((int)0xFF808080)), "colour changed");
+});
+
+Test("backdrop blur tones a vivid colour down instead of boosting it", () =>
+{
+    var green = unchecked((int)0xFF28B45A);
+    var result = BackdropBlur.Process(Enumerable.Repeat(green, 64 * 32).ToArray(), 64, 32)[0];
+    int Spread(int p) { int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255; return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)); }
+    True(Spread(result) < Spread(green), "less colourful than the source");
+    True(Spread(result) > 0, "still tinted, so the background is felt");
 });
 
 Test("host window fits every shape at the largest sizes with overshoot", () =>
@@ -486,7 +497,7 @@ Test("media session: no session, stopped session and video are idle", () =>
 
 Test("media session: paused is shown, and ending the session returns to idle", () =>
 {
-    var vm = new IslandViewModel();
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
     vm.Music.ApplyMedia(Snap(status: MediaStatus.Paused));
     True(vm.Music.HasMedia && !vm.Music.IsPlaying, "paused");
     Equal(CompactActivity.Music, vm.Activity);
@@ -787,7 +798,7 @@ Test("lyrics coordinator: lookup on song change, once per song, cancelled answer
 
 Test("lyrics strip: only for a playing real song with synchronised lyrics, and the setting turns it off", () =>
 {
-    var vm = new IslandViewModel();
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
     var tracks = new List<TrackInfo>();
     vm.Music.TrackChanged += tracks.Add;
     vm.Music.ApplyMedia(Snap());
@@ -817,7 +828,7 @@ Test("lyrics strip: height follows font size and line count and the sample never
     True(two > one && one > 0, "two lines are taller");
     True(LyricsLayout.StripHeight(LyricsLines.Current, 20) > one, "bigger font is taller");
     Equal(LyricsLayout.StripHeight(LyricsLines.Current, 20), LyricsLayout.StripHeight(LyricsLines.Current, 99));
-    var vm = new IslandViewModel();
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
     vm.Music.StartPreviewCommand.Execute(null);
     True(!vm.ShowsLyricsStrip, "sample data is not presented as automatic lyrics");
     var tallest = IslandGeometry.For(IslandState.Compact, CompactActivity.MusicLyrics, 1.3, 700, LyricsLayout.StripHeight(LyricsLines.CurrentAndNext, 20));
@@ -935,7 +946,7 @@ Test("closed layout: the user's choices are respected", () =>
 
 Test("lyrics placement: inside, below and panel behave differently and pausing closes them", () =>
 {
-    var vm = new IslandViewModel();
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
     var tracks = new List<TrackInfo>();
     vm.Music.TrackChanged += tracks.Add;
     vm.Music.ApplyMedia(Snap());
@@ -1333,6 +1344,283 @@ Test("lyrics status: loading, found, unavailable and error reach the view model 
     WaitFor(coordinator.Idle);
     True(music.LyricsFailed && music.LyricsUnavailable && !music.HasLyrics, "error shows as failed and lines were reset");
     Equal("Tidak ada koneksi", music.LyricsMessage);
+});
+
+// ---- Stage 1G: minimal lyrics idle ----
+Test("minimal lyrics: idle, line, gap, hidden lyrics, paused keeps the line, stopped returns to idle", () =>
+{
+    var vm = new IslandViewModel(new AppSettings());
+    Equal(MinimalMode.None, vm.Minimal.Mode);
+    Equal(CompactActivity.Idle, vm.Activity);
+    var tracks = new List<TrackInfo>();
+    vm.Music.TrackChanged += tracks.Add;
+    vm.Music.ApplyMedia(Snap(position: 6));
+    Equal(CompactActivity.MusicMinimal, vm.Activity);
+    True(vm.IsMinimalPill, "minimal pill");
+    vm.Music.SetLyrics(tracks[0].Key, Found(Song));
+    Equal(MinimalMode.Line, vm.Minimal.Mode);
+    Equal("satu", vm.Minimal.Text);
+    True(!vm.Minimal.Paused, "playing");
+    vm.Music.ApplyMedia(Snap(position: 6, status: MediaStatus.Paused));
+    Equal(MinimalMode.Line, vm.Minimal.Mode);
+    Equal("satu", vm.Minimal.Text);
+    True(vm.Minimal.Paused, "pause indicator");
+    vm.Settings.ShowLyrics = false;
+    Equal(MinimalMode.Title, vm.Minimal.Mode);
+    vm.Settings.ShowLyrics = true;
+    vm.Music.ApplyMedia(Snap(status: MediaStatus.Stopped));
+    Equal(MinimalMode.None, vm.Minimal.Mode);
+    Equal(CompactActivity.Idle, vm.Activity);
+});
+
+Test("minimal lyrics: searching, not found, failed and the three not-found behaviours", () =>
+{
+    var settings = new AppSettings();
+    var vm = new IslandViewModel(settings);
+    var gate = new TaskCompletionSource<LyricsResult?>();
+    var service = new LyricsService([new FakeProvider(_ => gate.Task)]);
+    using var coordinator = new LyricsCoordinator(vm.Music, service);
+    vm.Music.ApplyMedia(Snap());
+    Equal(MinimalMode.Searching, vm.Minimal.Mode);
+    gate.SetResult(LyricsResult.Missing("x"));
+    WaitFor(coordinator.Idle);
+    Equal(MinimalMode.Status, vm.Minimal.Mode);
+    Equal("Lirik tidak tersedia", vm.Minimal.Text);
+    settings.LyricsNotFound = LyricsNotFound.Title;
+    Equal(MinimalMode.Title, vm.Minimal.Mode);
+    settings.LyricsNotFound = LyricsNotFound.Idle;
+    Equal(MinimalMode.Mark, vm.Minimal.Mode);
+    settings.LyricsNotFound = LyricsNotFound.Status;
+    vm.Music.ApplyMedia(Snap(title: "Lagu B"));
+    var failing = new LyricsService([new FakeProvider(_ => Task.FromResult<LyricsResult?>(LyricsResult.Failed("x", "offline")))]);
+    using var second = new LyricsCoordinator(vm.Music, failing);
+    vm.Music.ApplyMedia(Snap(title: "Lagu C"));
+    WaitFor(second.Idle);
+    Equal("Lirik gagal dimuat", vm.Minimal.Text);
+});
+
+Test("minimal lyrics: the pill keeps one size while lines change and is slimmer than the old music pill", () =>
+{
+    var vm = new IslandViewModel(new AppSettings());
+    var tracks = new List<TrackInfo>();
+    vm.Music.TrackChanged += tracks.Add;
+    vm.Music.ApplyMedia(Snap(position: 6));
+    vm.Music.SetLyrics(tracks[0].Key, Found(Song));
+    var first = vm.Shape;
+    vm.Music.ApplyMedia(Snap(position: 11));
+    Equal("dua", vm.Minimal.Text);
+    Equal(first.Width, vm.Shape.Width);
+    Equal(first.Height, vm.Shape.Height);
+    True(vm.Shape.Height <= IslandGeometry.For(IslandState.Compact, CompactActivity.Music).Height, "not taller than the old pill");
+    True(vm.MinimalFontSize >= 11 && vm.MinimalFontSize <= 20, "font within bounds");
+});
+
+Test("minimal lyrics: turning the setting off brings the previous compact layout back", () =>
+{
+    var vm = new IslandViewModel(new AppSettings { MinimalLyricsIdle = false });
+    vm.Music.ApplyMedia(Snap());
+    Equal(CompactActivity.Music, vm.Activity);
+    vm.Settings.MinimalLyricsIdle = true;
+    Equal(CompactActivity.MusicMinimal, vm.Activity);
+});
+
+Test("settings 1G: new options are clamped, saved, and restored by Restore Defaults", () =>
+{
+    var directory = Directory.CreateTempSubdirectory("nova-test-");
+    try
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        var s = new AppSettings
+        {
+            MinimalLyricsIdle = false, LyricsTransition = 9, LyricsNotFound = LyricsNotFound.Title,
+            GlassProfile = GlassProfile.Premium, PerformanceInterval = 99, ShowDiskNetwork = false,
+        };
+        Equal(0.6, s.LyricsTransition);
+        Equal(5, s.PerformanceInterval);
+        True(store.Save(s), "saved");
+        var loaded = store.Load();
+        True(!loaded.MinimalLyricsIdle && !loaded.ShowDiskNetwork, "bools");
+        Equal(LyricsNotFound.Title, loaded.LyricsNotFound);
+        Equal(GlassProfile.Premium, loaded.GlassProfile);
+        loaded.Reset();
+        True(loaded.MinimalLyricsIdle && loaded.ShowDiskNetwork, "defaults back");
+        Equal(0.25, loaded.LyricsTransition);
+        Equal(2, loaded.PerformanceInterval);
+        Equal(GlassProfile.Balanced, loaded.GlassProfile);
+        // an old settings file without the new keys still loads with defaults
+        File.WriteAllText(Path.Combine(directory.FullName, "old.json"), "{\"Preset\":\"Rose\"}");
+        var old = new SettingsStore(Path.Combine(directory.FullName, "old.json")).Load();
+        Equal("Rose", old.Preset);
+        True(old.MinimalLyricsIdle, "new default for old files");
+    }
+    finally
+    {
+        directory.Delete(true);
+    }
+});
+
+Test("glass profiles: presets set distinct values, a loaded profile never overwrites saved sliders, opacity mirrors transparency", () =>
+{
+    var s = new AppSettings();
+    s.ApplyGlassProfile(GlassProfile.Subtle);
+    var subtle = (s.Transparency, s.Border, s.Overlay);
+    s.ApplyGlassProfile(GlassProfile.Premium);
+    var premium = (s.Transparency, s.Border, s.Overlay);
+    True(subtle.Transparency > premium.Transparency, "subtle is more transparent");
+    True(subtle.Border < premium.Border && subtle.Overlay < premium.Overlay, "subtle has less border and tint");
+    s.GlassOpacity = 0.3;
+    Equal(0.7, Math.Round(s.Transparency, 3));
+    s.Transparency = 0.4;
+    Equal(0.6, Math.Round(s.GlassOpacity, 3));
+    var vm = new IslandViewModel(new AppSettings { GlassProfile = GlassProfile.Subtle, Transparency = 0.33 });
+    Equal(0.33, vm.Settings.Transparency);
+    vm.Settings.GlassProfile = GlassProfile.Premium;
+    Equal(0.52, vm.Settings.Transparency);
+});
+
+Test("theme: tint saturation is limited so wallpapers do not colour the glass", () =>
+{
+    var vivid = ThemeBuilder.FromSource(new Rgb(255, 90, 0));
+    var (_, s, l) = vivid.Tint.ToHsl();
+    True(s <= 0.21, $"tint saturation {s:0.00}");
+    True(l < 0.3, "tint stays dark");
+});
+
+Test("performance geometry: Performance is an expanded page and Back returns to System", () =>
+{
+    var shape = IslandGeometry.For(IslandState.Performance, CompactActivity.Idle);
+    Equal(IslandGeometry.PerformanceHeight, shape.Height);
+    True(shape.Height + IslandGeometry.TopMargin + 48 < IslandGeometry.HostHeight, "fits the host window");
+    var vm = new IslandViewModel(new AppSettings());
+    vm.ShowPerformanceCommand.Execute(null);
+    Equal(IslandState.Performance, vm.State);
+    True(vm.Performance.Active, "sampling starts with the page");
+    vm.BackCommand.Execute(null);
+    Equal(IslandState.System, vm.State);
+    True(!vm.Performance.Active, "sampling stops when the page closes");
+});
+
+// ---- Stage 1G: performance data ----
+Test("performance: memory usage, percent normalisation and unavailable values", () =>
+{
+    Equal(75.0, PerformanceMath.MemoryPercent(8_000, 2_000)!.Value);
+    Equal(0.0, PerformanceMath.MemoryPercent(8_000, 8_000)!.Value);
+    True(PerformanceMath.MemoryPercent(0, 0) is null, "no total");
+    True(PerformanceMath.MemoryPercent(100, 200) is null, "available above total");
+    True(PerformanceMath.MemoryPercent(100, -1) is null, "negative");
+    var m = new MemorySample(8L << 30, 3L << 30);
+    Equal(5L << 30, m.UsedBytes);
+    Equal(62.5, m.UsedPercent!.Value);
+    Equal(100.0, PerformanceMath.Percent(180)!.Value);
+    True(PerformanceMath.Percent(double.NaN) is null && PerformanceMath.Percent(-3) is null && PerformanceMath.Percent(null) is null, "bad values are unavailable");
+    Equal("N/A", PerformanceMath.FormatPercent(null));
+    Equal("43%", PerformanceMath.FormatPercent(43.2));
+    Equal("N/A", PerformanceMath.FormatBytes(null));
+    Equal("1.5 GB", PerformanceMath.FormatBytes(1610612736));
+    Equal("512 B", PerformanceMath.FormatBytes(512));
+    Equal("N/A", PerformanceMath.FormatRate(double.PositiveInfinity));
+    Equal("2 MB/s", PerformanceMath.FormatRate(2 * 1024 * 1024));
+});
+
+Test("performance: rates, cpu from system times and process cpu handle resets and empty intervals", () =>
+{
+    Equal(500.0, PerformanceMath.Rate(1000, 2000, 2)!.Value);
+    True(PerformanceMath.Rate(2000, 1000, 1) is null, "counter reset");
+    True(PerformanceMath.Rate(1, 2, 0) is null, "zero interval");
+    Equal(50.0, PerformanceMath.CpuFromTimes(0, 0, 0, 50, 100, 0)!.Value);
+    True(PerformanceMath.CpuFromTimes(0, 0, 0, 0, 0, 0) is null, "no time passed");
+    True(PerformanceMath.CpuFromTimes(0, 0, 0, 200, 100, 0) is null, "idle larger than total");
+    Equal(25.0, PerformanceMath.ProcessCpu(TimeSpan.Zero, TimeSpan.FromSeconds(1), 1, 4)!.Value);
+    True(PerformanceMath.ProcessCpu(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1), 1, 4) is null, "went backwards");
+    True(PerformanceMath.ProcessCpu(TimeSpan.Zero, TimeSpan.FromSeconds(1), 1, 0) is null, "no processors");
+});
+
+Test("performance: GPU engine instances are parsed and summed per adapter, so two adapters stay separate", () =>
+{
+    True(PerformanceMath.TryParseEngineInstance("pid_4_luid_0x00000000_0x0000ABCD_phys_0_eng_3_engtype_3D", out var luid, out var type), "parsed");
+    Equal("0x00000000_0x0000abcd", luid);
+    Equal("3D", type);
+    True(!PerformanceMath.TryParseEngineInstance("garbage", out _, out _), "garbage is ignored");
+    var util = PerformanceMath.GpuUtilisationByLuid(new (string, double)[]
+    {
+        ("pid_1_luid_0x00000000_0x0000AAAA_phys_0_eng_0_engtype_3D", 10),
+        ("pid_2_luid_0x00000000_0x0000AAAA_phys_0_eng_0_engtype_3D", 15),
+        ("pid_2_luid_0x00000000_0x0000AAAA_phys_0_eng_1_engtype_Copy", 5),
+        ("pid_3_luid_0x00000000_0x0000BBBB_phys_0_eng_0_engtype_VideoDecode", 40),
+        ("pid_3_luid_0x00000000_0x0000BBBB_phys_0_eng_0_engtype_3D", double.NaN),
+        ("not an instance", 99),
+    });
+    Equal(2, util.Count);
+    Equal(25.0, util["0x00000000_0x0000aaaa"]);
+    Equal(40.0, util["0x00000000_0x0000bbbb"]);
+    Equal("0x00000000_0x0000abcd", PerformanceMath.LuidKey(0, 0xABCD));
+});
+
+Test("performance: adapter memory is summed per LUID and the software renderer is hidden when real GPUs exist", () =>
+{
+    var sums = PerformanceMath.SumByAdapter(new (string, double)[]
+    {
+        ("luid_0x00000000_0x0000AAAA_phys_0", 100), ("luid_0x00000000_0x0000BBBB_phys_0", 7), ("luid_0x00000000_0x0000AAAA_phys_1", 50), ("x", 5), ("luid_0x00000000_0x0000CCCC_phys_0", -1),
+    });
+    Equal(2, sums.Count);
+    Equal(150L, sums["0x00000000_0x0000aaaa"]);
+    GpuSample G(string n, bool soft) => new(n, 0, 0, soft, n, null, null, null);
+    var mixed = PerformanceMath.PreferHardware([G("Microsoft Basic Render Driver", true), G("Intel UHD", false), G("NVIDIA MX230", false)]);
+    Equal(2, mixed.Count);
+    Equal(1, PerformanceMath.PreferHardware([G("Microsoft Basic Render Driver", true)]).Count);
+});
+
+Test("performance: history keeps a fixed length and unavailable readings do not break the time axis", () =>
+{
+    var h = new History(3);
+    h.Add(1); h.Add(2); h.Add(3);
+    var list = h.Add(null);
+    Equal(3, list.Count);
+    Equal(2.0, list[0]);
+    Equal(0.0, list[2]);
+    h.Clear();
+    Equal(1, h.Add(5).Count);
+});
+
+Test("performance view model: samples only count while active, N/A when unavailable, two GPUs listed and nothing kept after closing", () =>
+{
+    var vm = new PerformanceViewModel();
+    var changes = new List<bool>();
+    vm.ActiveChanged += changes.Add;
+    var snap = new PerformanceSnapshot
+    {
+        CpuTotal = 37.4, CpuApp = 1.2, ProcessorName = "Intel(R) Core(TM) i5-8265U", LogicalProcessors = 8,
+        Memory = new MemorySample(8L << 30, 2L << 30), AppMemoryBytes = 80L << 20,
+        Gpus =
+        [
+            new GpuSample("Intel(R) UHD Graphics 620", 128L << 20, 4L << 30, false, "a", 12, null, null),
+            new GpuSample("NVIDIA GeForce MX230", 2L << 30, 4L << 30, false, "b", null, null, null),
+        ],
+        NetworkDownBytesPerSecond = 2048,
+    };
+    vm.Apply(snap);
+    True(!vm.HasData, "ignored while closed");
+    vm.Active = true;
+    Equal("…", vm.CpuTotalText);
+    vm.Apply(snap);
+    True(vm.HasData, "has data");
+    Equal("37%", vm.CpuTotalText);
+    Equal("75%", vm.RamPercentText);
+    Equal("6 GB", vm.RamUsedText);
+    Equal("80 MB", vm.RamAppText);
+    Equal(2, vm.Gpus.Count);
+    Equal("2 adaptor", vm.GpuCountText);
+    True(vm.Gpus[1].Utilization is null && vm.Gpus[1].Temperature is null, "no invented values");
+    Equal(12.0, vm.GpuPeak!.Value);
+    Equal("N/A", vm.DiskReadText);
+    Equal("2 KB/s", vm.NetDownText);
+    Equal(1, vm.CpuHistory.Count);
+    vm.Active = false;
+    Equal(0, vm.CpuHistory.Count);
+    True(!vm.HasData && vm.Gpus.Count == 0, "cleared");
+    Equal(2, changes.Count);
+    vm.Apply(snap);
+    True(!vm.HasData, "a late sample cannot revive a closed page");
 });
 
 // ---- Opt-in live check of the real LRCLIB endpoint: dotnet run --project tests/NovaIsland.Core.Tests -- --live-lrclib ----

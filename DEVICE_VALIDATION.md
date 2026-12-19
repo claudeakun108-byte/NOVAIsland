@@ -94,6 +94,14 @@ Semua baris tetap `NOT TESTED` sampai diuji di ASUS X409FJ.
 | C7 | Lirik online (LRCLIB) untuk lagu populer; offline/retry | NOT TESTED | | |
 | C8 | Hover buka / auto-collapse / opsi dimatikan | NOT TESTED | | |
 | C9 | Idle minimal dan opsi jam | NOT TESTED | | |
+| C10 | Lirik minimal: pill hanya berisi baris lirik, mengikuti lagu, jeda menahan baris + penanda "II", berhenti kembali ke idle | NOT TESTED | | |
+| C11 | Lirik minimal: indikator mencari, status "Lirik tidak tersedia", opsi perilaku (Status/Judul/Tanda), posisi teks, durasi transisi | NOT TESTED | | |
+| C12 | Profil kaca Subtle / Balanced / Premium + slider Opasitas & Intensitas di wallpaper terang dan gelap | NOT TESTED | | |
+| K1 | Performance: CPU total, CPU NOVA, nama prosesor, 8 prosesor logis cocok dengan Task Manager | NOT TESTED | | |
+| K2 | Performance: RAM total/terpakai/tersedia cocok dengan Task Manager; RAM NOVA Island | NOT TESTED | | |
+| K3 | Performance: GPU — **Intel UHD dan NVIDIA MX230 keduanya muncul** (dua adaptor), utilisasi per adaptor, memori dedicated/shared | NOT TESTED | | |
+| K4 | Performance: suhu GPU tampil N/A (tidak ada API Windows tanpa driver vendor) | NOT TESTED | | |
+| K5 | Performance: disk baca/tulis dan jaringan unduh/unggah; sampel berhenti saat halaman ditutup (CPU kembali ke idle) | NOT TESTED | | |
 | D1 | Visualizer bergerak dengan audio nyata | NOT TESTED | | |
 | D2 | Visualizer diam saat jeda; dapat dimatikan | NOT TESTED | | |
 | E1 | DPI 100% | NOT TESTED | | |

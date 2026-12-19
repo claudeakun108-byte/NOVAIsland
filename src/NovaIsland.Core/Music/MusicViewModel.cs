@@ -153,7 +153,7 @@ public sealed class MusicViewModel : ObservableObject
 
     public bool HasLyrics => _lines.Count > 0 && _lyricsSynced;
 
-    public LyricsStatus LyricsStatus { get => _lyricsStatus; private set { if (Set(ref _lyricsStatus, value)) { Raise(nameof(LyricsUnavailable)); Raise(nameof(LyricsFailed)); Raise(nameof(LyricsSearching)); } } }
+    public LyricsStatus LyricsStatus { get => _lyricsStatus; private set { if (Set(ref _lyricsStatus, value)) { Raise(nameof(LyricsUnavailable)); Raise(nameof(LyricsStatusText)); Raise(nameof(LyricsFailed)); Raise(nameof(LyricsSearching)); } } }
 
     /// <summary>The lookup finished and found nothing usable for a real song.</summary>
     public bool LyricsUnavailable => IsLive && _lyricsStatus is LyricsStatus.Unavailable or LyricsStatus.Error;
@@ -163,7 +163,16 @@ public sealed class MusicViewModel : ObservableObject
 
     public bool LyricsSearching => IsLive && _lyricsStatus == LyricsStatus.Searching;
 
-    public string LyricsSource { get => _lyricsSource; private set => Set(ref _lyricsSource, value); }
+    public string LyricsSource { get => _lyricsSource; private set { if (Set(ref _lyricsSource, value)) { Raise(nameof(LyricsStatusText)); } } }
+
+    /// <summary>Short lyric status for the expanded panel; empty when there is nothing worth saying.</summary>
+    public string LyricsStatusText =>
+        !IsLive ? ""
+        : LyricsSearching ? "Mencari lirik…"
+        : HasLyrics ? (string.IsNullOrWhiteSpace(_lyricsSource) ? "Lirik tersedia" : $"Lirik · {_lyricsSource}")
+        : LyricsFailed ? "Lirik gagal dimuat"
+        : LyricsUnavailable ? "Lirik tidak tersedia"
+        : "";
 
     /// <summary>Why lyrics are missing, when the provider knows (invalid file, empty, not found).</summary>
     public string? LyricsMessage { get => _lyricsMessage; private set => Set(ref _lyricsMessage, value); }
@@ -335,6 +344,7 @@ public sealed class MusicViewModel : ObservableObject
         LyricsMessage = message;
         BuildRows();
         Raise(nameof(HasLyrics));
+        Raise(nameof(LyricsStatusText));
         Raise(nameof(CurrentIndex));
         Raise(nameof(CurrentLine));
         Raise(nameof(NextLine));

@@ -13,6 +13,7 @@ public sealed class IslandViewModel : ObservableObject
 {
     private static readonly CultureInfo DateCulture = CultureInfo.GetCultureInfo("id-ID");
 
+    private bool _applyingProfile;
     private IslandState _state;
     private IslandNotice? _notice;
     private string _time = "";
@@ -31,10 +32,12 @@ public sealed class IslandViewModel : ObservableObject
         ShowLyricsCommand = new RelayCommand(() => State = IslandState.Lyrics);
         ShowPrayerCommand = new RelayCommand(() => State = IslandState.Prayer);
         ShowSystemCommand = new RelayCommand(() => State = IslandState.System);
+        ShowPerformanceCommand = new RelayCommand(() => State = IslandState.Performance);
         ShowSettingsCommand = new RelayCommand(() => State = IslandState.Settings);
         HideLyricsCommand = new RelayCommand(() => Settings.ShowLyrics = false);
         BackCommand = new RelayCommand(
-            () => State = State == IslandState.Lyrics ? IslandState.Music : IslandState.Home);
+            () => State = State == IslandState.Lyrics ? IslandState.Music
+                : State == IslandState.Performance ? IslandState.System : IslandState.Home);
         Music.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MusicViewModel.HasMedia) or nameof(MusicViewModel.IsPlaying)
@@ -42,15 +45,29 @@ public sealed class IslandViewModel : ObservableObject
             {
                 RaiseActivity();
             }
+            else if (e.PropertyName is nameof(MusicViewModel.CurrentLine) or nameof(MusicViewModel.LyricsStatus)
+                or nameof(MusicViewModel.Title) or nameof(MusicViewModel.Artist) or nameof(MusicViewModel.IsLive))
+            {
+                Raise(nameof(Minimal));
+            }
         };
         Settings.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(AppSettings.GlassProfile) && !_applyingProfile)
+            {
+                // Picking a material sets the sliders; the label alone never overwrites sliders when settings load.
+                _applyingProfile = true;
+                Settings.ApplyGlassProfile(Settings.GlassProfile);
+                _applyingProfile = false;
+            }
+
             if (e.PropertyName is nameof(AppSettings.ShowLyrics) or nameof(AppSettings.LyricsLines)
                 or nameof(AppSettings.LyricsFontSize) or nameof(AppSettings.LyricsPlacement)
                 or nameof(AppSettings.ShowArtwork) or nameof(AppSettings.ShowTitle) or nameof(AppSettings.ShowArtist)
                 or nameof(AppSettings.ShowClock) or nameof(AppSettings.ShowVisualizer) or nameof(AppSettings.IdleStyle)
                 or nameof(AppSettings.ClosedWidth) or nameof(AppSettings.ClosedHeight) or nameof(AppSettings.CompactScale)
-                or nameof(AppSettings.ExpandedHeight) or nameof(AppSettings.CornerCurve))
+                or nameof(AppSettings.ExpandedHeight) or nameof(AppSettings.CornerCurve)
+                or nameof(AppSettings.MinimalLyricsIdle) or nameof(AppSettings.LyricsNotFound))
             {
                 RaiseActivity();
                 Raise(nameof(LyricsStripHeight));
@@ -70,6 +87,9 @@ public sealed class IslandViewModel : ObservableObject
 
     public StatusViewModel Status { get; } = new();
 
+    /// <summary>Live PC readings; active (and sampled) only while the Performance page is open.</summary>
+    public NovaIsland.Core.Performance.PerformanceViewModel Performance { get; } = new();
+
     public MusicViewModel Music { get; } = new();
 
     public PrayerViewModel Prayer { get; } = new();
@@ -86,6 +106,8 @@ public sealed class IslandViewModel : ObservableObject
 
     public RelayCommand ShowSystemCommand { get; }
 
+    public RelayCommand ShowPerformanceCommand { get; }
+
     public RelayCommand ShowSettingsCommand { get; }
 
     public RelayCommand BackCommand { get; }
@@ -94,7 +116,8 @@ public sealed class IslandViewModel : ObservableObject
     public RelayCommand HideLyricsCommand { get; }
 
     /// <summary>Media takes the pill over a prayer reminder.</summary>
-    public CompactActivity Activity => ShowsLyricsStrip ? CompactActivity.MusicLyrics
+    public CompactActivity Activity => Settings.MinimalLyricsIdle && Music.HasMedia ? CompactActivity.MusicMinimal
+        : ShowsLyricsStrip ? CompactActivity.MusicLyrics
         : Music.HasMedia ? CompactActivity.Music
         : Prayer.IsPreview ? CompactActivity.Prayer : CompactActivity.Idle;
 
@@ -102,10 +125,10 @@ public sealed class IslandViewModel : ObservableObject
     /// Lyrics grow out of the pill by themselves, only for a real song that is playing, with synchronised lyrics,
     /// when the user has not turned them off. Pausing or stopping folds them away again.
     /// </summary>
-    public bool ShowsLyricsStrip => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Below;
+    public bool ShowsLyricsStrip => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Below && !Settings.MinimalLyricsIdle;
 
     /// <summary>Lyrics take the place of the title inside the closed pill.</summary>
-    public bool LyricsInside => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Inside;
+    public bool LyricsInside => LyricsReady && Settings.LyricsPlacement == LyricsPlacement.Inside && !Settings.MinimalLyricsIdle;
 
     /// <summary>The current line is shown on the expanded music page and Home, wherever the closed pill shows lyrics.</summary>
     public bool PanelLyrics => Settings.ShowLyrics && Music.IsLive && Music.HasLyrics;
@@ -120,6 +143,15 @@ public sealed class IslandViewModel : ObservableObject
         Settings);
 
     public bool IdleClock => ClosedLayout.IdleClock(Settings.ClosedWidth, Settings);
+
+    /// <summary>What the minimal lyrics pill shows right now.</summary>
+    public MinimalDisplay Minimal => MinimalLyrics.Compute(Music, Settings);
+
+    /// <summary>The slim lyrics-only pill is showing.</summary>
+    public bool IsMinimalPill => Activity == CompactActivity.MusicMinimal;
+
+    /// <summary>Font size of the minimal line: the lyric size, kept inside the slim pill.</summary>
+    public double MinimalFontSize => Math.Min(Settings.LyricsFontSize, Math.Max(11, Settings.ClosedHeight * 0.5));
 
     /// <summary>The music pill is showing, with or without lyrics under it.</summary>
     public bool IsMusicPill => Activity is CompactActivity.Music or CompactActivity.MusicLyrics;
@@ -141,6 +173,9 @@ public sealed class IslandViewModel : ObservableObject
         Raise(nameof(PanelLyrics));
         Raise(nameof(IdleClock));
         Raise(nameof(PillRowHeight));
+        Raise(nameof(Minimal));
+        Raise(nameof(IsMinimalPill));
+        Raise(nameof(MinimalFontSize));
         var activity = Activity;
         var height = LyricsStripHeight;
         if (activity == _announcedActivity && height == _announcedStrip)
@@ -162,9 +197,13 @@ public sealed class IslandViewModel : ObservableObject
         private set
         {
             var wasExpanded = IsExpanded;
-            if (Set(ref _state, value) && wasExpanded != IsExpanded)
+            if (Set(ref _state, value))
             {
-                Raise(nameof(IsExpanded));
+                Performance.Active = value == IslandState.Performance;
+                if (wasExpanded != IsExpanded)
+                {
+                    Raise(nameof(IsExpanded));
+                }
             }
         }
     }

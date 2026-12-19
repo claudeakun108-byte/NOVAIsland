@@ -64,6 +64,7 @@
                 <views:LyricsView x:Name="Lyrics" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:PrayerView x:Name="Prayer" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:SystemView x:Name="SystemPage" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <views:PerformanceView x:Name="PerformancePage" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:SettingsView x:Name="SettingsPage" VerticalAlignment="Top" HorizontalAlignment="Center" />
                 <views:NotificationView x:Name="Notice" VerticalAlignment="Top" HorizontalAlignment="Center" />
 

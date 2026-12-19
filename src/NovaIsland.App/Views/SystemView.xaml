@@ -47,7 +47,11 @@
                 </StackPanel>
             </Border>
         </UniformGrid>
-        <Button x:Name="DisplayButton" Grid.Row="2" Style="{StaticResource Button.Pill}" HorizontalAlignment="Right"
-                VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True" Content="Pindah layar" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="OpenPerformanceButton" Style="{StaticResource Button.Pill}" Command="{Binding ShowPerformanceCommand}"
+                    Content="Performa PC" AutomationProperties.Name="Buka halaman Performance" />
+            <Button x:Name="DisplayButton" Style="{StaticResource Button.Pill}" Margin="8,0,0,0"
+                    ToolTipService.ShowOnDisabled="True" Content="Pindah layar" />
+        </StackPanel>
     </Grid>
 </UserControl>

@@ -67,7 +67,9 @@ public static class ThemeBuilder
         Rgb accent, Rgb tint, double transparency, double overlay, double backdropLuminance,
         double border, double highlight, double shadow)
     {
-        var (hue, saturation, lightness) = tint.ToHsl();
+        var (hue, tintSaturation, lightness) = tint.ToHsl();
+        // The glass is tinted, not painted: a saturated body (green or orange from a colourful wallpaper) looks like plastic.
+        var saturation = Math.Min(tintSaturation, 0.32);
         var top = Rgb.FromHsl(hue, saturation, Math.Clamp(lightness * 1.1, 0.06, 0.34));
         var bottom = Rgb.FromHsl(hue + 8, saturation, Math.Clamp(lightness * 0.8, 0.04, 0.28));
 
@@ -106,7 +108,7 @@ public static class ThemeBuilder
         // The accent stays lively; the glass itself is only tinted. A strongly coloured body (a green or orange pill
         // taken from a colourful wallpaper) tires the eye, so the body keeps the hue but little of the saturation.
         return (Rgb.FromHsl(hue, Math.Clamp(saturation * 1.1, 0.45, 0.85), 0.72),
-            Rgb.FromHsl(hue, Math.Clamp(saturation * 0.55, 0.1, 0.28), 0.2));
+            Rgb.FromHsl(hue, Math.Clamp(saturation * 0.4, 0.06, 0.2), 0.19));
     }
 
     private static byte ToSrgb(double linear)

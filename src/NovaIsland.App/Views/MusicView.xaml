@@ -86,6 +86,7 @@
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Music.DurationText}" Style="{StaticResource Text.Muted}" FontSize="11" />
                 </DockPanel>
                 <Grid Margin="0,6,0,0">
+                    <TextBlock x:Name="LyricsStateText" Text="{Binding Music.LyricsStatusText}" Style="{StaticResource Text.Muted}" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="110" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button x:Name="PreviousButton" Style="{StaticResource Button.Ghost}" Width="42" Height="42" Tag="21" Command="{Binding Music.PreviousCommand}" AutomationProperties.Name="Sebelumnya"><Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Previous}" ><Path.LayoutTransform><ScaleTransform ScaleX="0.917" ScaleY="0.917" /></Path.LayoutTransform></Path></Button>
                         <Button x:Name="PlayButton" Style="{StaticResource Button.Play}" Margin="16,0" Command="{Binding Music.PlayPauseCommand}" AutomationProperties.Name="Putar atau jeda">

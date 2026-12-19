@@ -89,6 +89,18 @@ function Shot([string]$name) {
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, [System.Drawing.Size]::new($b.Width, $height))
     $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
+function Shot-Rect([string]$name, [double]$x, [double]$y, [double]$w, [double]$h) {
+    [void][Nova.Win32]::SetCursorPos(20, 600); Start-Sleep -Milliseconds 500
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $x = [Math]::Max(0, [int]$x); $y = [Math]::Max(0, [int]$y)
+    $w = [Math]::Min([int]$w, $b.Width - $x); $h = [Math]::Min([int]$h, $b.Height - $y)
+    Write-Host ('crop {0}: x={1} y={2} w={3} h={4}' -f $name, $x, $y, $w, $h)
+    if ($w -le 0 -or $h -le 0) { Write-Host '  crop skipped (empty region)'; return }
+    $bmp = [System.Drawing.Bitmap]::new([int]$w, [int]$h)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen([System.Drawing.Point]::new([int]$x, [int]$y), [System.Drawing.Point]::Empty, [System.Drawing.Size]::new([int]$w, [int]$h))
+    $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
+}
 function Set-Wallpaper([string]$path) { [void][Nova.Win32]::SystemParametersInfoW(0x14, 0, $path, 3); Start-Sleep -Seconds 3 }
 function New-Wallpaper([string]$name, [System.Drawing.Color]$colour) {
     $file = Join-Path $out "$name.bmp"
@@ -191,6 +203,7 @@ try {
     Shot '10b-settings-image'
     Click 'AccentAuto'
     Click 'Accent2'
+    if ((Saved) -notmatch '"AccentColor": "#E58BE0"') { Write-Host 'accent click did not register the first time; clicking again'; Click 'Accent2' }
     Check 'accent colour is saved' ((Saved) -match '"AccentColor": "#E58BE0"')
     Click 'AccentAuto'
     Click 'SourcePreset'
@@ -392,7 +405,7 @@ try {
         $bmp = [System.Drawing.Bitmap]::new(300, 300); $g = [System.Drawing.Graphics]::FromImage($bmp)
         $brush = [System.Drawing.Drawing2D.LinearGradientBrush]::new([System.Drawing.Point]::new(0,0), [System.Drawing.Point]::new(300,300), [System.Drawing.Color]::FromArgb(255,20,170,120), [System.Drawing.Color]::FromArgb(255,10,60,90))
         $g.FillRectangle($brush, 0, 0, 300, 300); $g.Dispose(); $bmp.Save($art, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
-        Set-Content $settings (@{ LyricsFolder = $lrcDir.FullName } | ConvertTo-Json)
+        Set-Content $settings (@{ LyricsFolder = $lrcDir.FullName; MinimalLyricsIdle = $false } | ConvertTo-Json)
         $fixtureLog = Join-Path $out 'fixture.log'
         Remove-Item $fixtureLog -ErrorAction SilentlyContinue
 
@@ -500,6 +513,50 @@ try {
             Shot '21-lyrics-unavailable'
             Click-Outside
 
+
+            # ---- Stage 1G: minimal lyrics idle (the pill shows only the line being sung) ----
+            Click 'CompactButton'
+            Click 'NavSettings'
+            Click 'TabMusic'
+            Click 'MinimalLyricsToggle'
+            if ($null -eq (Find-Element 'MinimalAlignCenter')) { Click 'MinimalLyricsToggle' }
+            Click 'ShowLyricsToggle'
+            Click 'OnlineLyricsToggle'
+            Shot '35-settings-minimal-lyrics'
+            Check 'minimal lyrics, lyrics and online lookup options are saved' ((Saved) -match '"MinimalLyricsIdle": true' -and (Get-Content $settings -Raw) -match '"ShowLyrics": true' -and (Get-Content $settings -Raw) -match '"OnlineLyrics": true')
+            Click-Outside
+            Send 'song 0'
+            Start-Sleep -Seconds 3
+            $line = Find-Element 'MinimalLine'
+            Check 'MINIMAL IDLE: the pill shows the current lyric line' ($null -ne $line -and $line.Current.Name -like 'Baris lirik*')
+            Check 'MINIMAL IDLE: no controls, artwork or title in the pill' ($null -eq (Find-Element 'CompactPlay') -and $null -eq (Find-Element 'HideLyricsButton') -and $null -eq (Find-Element 'TitleText') -and $null -eq (Find-Element 'InsideLine'))
+            $before = $line.Current.Name
+            Start-Sleep -Seconds 5
+            $after = (Find-Element 'MinimalLine').Current.Name
+            Check "MINIMAL IDLE: the line follows the song ('$before' -> '$after')" ($after -like 'Baris lirik*' -and $after -ne $before)
+            Shot '33-minimal-lyrics-playing'
+            Send 'pause'
+            Start-Sleep -Seconds 2
+            $paused = Find-Element 'MinimalLine'
+            Check 'MINIMAL IDLE: paused keeps the last line and shows the pause marker' ($null -ne $paused -and $paused.Current.Name -like 'Baris lirik*' -and $null -ne (Find-Element 'MinimalPause'))
+            Shot '34-minimal-lyrics-paused'
+            Send 'play'
+            Check 'MINIMAL IDLE: playing again removes the pause marker' ($null -eq (Find-Element 'MinimalPause'))
+            Send 'song 2'
+            Start-Sleep -Seconds 1
+            Check 'MINIMAL IDLE: while lyrics are being searched a small indicator is shown' ($null -ne (Find-Element 'MinimalDots'))
+            Shot '36-minimal-lyrics-loading'
+            $until = [DateTime]::UtcNow.AddSeconds(15)
+            while ([DateTime]::UtcNow -lt $until -and $null -ne (Find-Element 'MinimalDots')) { Start-Sleep -Milliseconds 400 }
+            $status = Find-Element 'MinimalLine'
+            Check 'MINIMAL IDLE: not found shows a minimal status' ($null -ne $status -and $status.Current.Name -eq 'Lirik tidak tersedia')
+            Shot '37-minimal-lyrics-unavailable'
+            Click 'CompactButton'
+            Click 'NavMusic'
+            Shot '38-expanded-music-panel'
+            Click-Outside
+            Send 'song 0'
+            Start-Sleep -Seconds 2
             Send 'stop'
             Check 'stopped media returns the pill to idle' (Wait-Log 'Media: ignored Stopped')
             Send 'quit'
@@ -517,6 +574,7 @@ try {
         Click 'CompactButton'
         Click 'NavSettings'
         Click 'TabMusic'
+        Click 'MinimalLyricsToggle'
         Shot '22-settings-music'
         Click 'ShowClockToggle'
         Check 'closed-pill clock option is saved' ((Saved) -match '"ShowClock": false')
@@ -536,9 +594,55 @@ try {
         Click 'AutoCollapseToggle'
         Set-Slider 'AutoCollapseDelaySlider' 2
         Check 'idle style, hover and auto-collapse options are saved' ((Saved) -match '"IdleStyle": "Clock"' -and (Get-Content $settings -Raw) -match '"HoverExpand": false' -and (Get-Content $settings -Raw) -match '"AutoCollapse": false' -and (Get-Content $settings -Raw) -match '"AutoCollapseDelay": 2')
+        Click 'TabGlass'
+        Click 'GlassSubtle'
+        Check 'glass profile Subtle is saved and is more transparent than Premium' ((Saved) -match '"GlassProfile": "Subtle"')
+        Shot '40-glass-subtle'
+        Click 'GlassBalanced'
+        Shot '41-glass-balanced'
+        Click 'GlassPremium'
+        Shot '42-glass-premium'
+        Click 'GlassBalanced'
+        Set-Slider 'GlassOpacitySlider' 0.5
+        Check 'glass opacity slider is saved as transparency' ((Saved) -match '"Transparency": 0.5')
+
+        # ---- Stage 1G: Performance page ----
+        Click 'NavSystem'
+        Click 'OpenPerformanceButton'
+        Start-Sleep -Seconds 5
+        $cpuV = Find-Element 'PerfCpuValue'; $ramV = Find-Element 'PerfRamValue'
+        Check 'PERFORMANCE: CPU shows a real percentage' ($null -ne $cpuV -and $cpuV.Current.Name -match '^\d+%$')
+        Check 'PERFORMANCE: RAM shows a real percentage and total' ($null -ne $ramV -and $ramV.Current.Name -match '^\d+%$' -and (Find-Element 'PerfRamTotal').Current.Name -match 'Total .*(GB|MB)')
+        $gpuCount = Find-Element 'PerfGpuCount'
+        Write-Host ('GPU adapters reported on this runner: ' + $(if ($gpuCount) { $gpuCount.Current.Name } else { 'none' }))
+        $cond = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+        $h2 = [Nova.Win32]::FindWindowW([NullString]::Value, 'NOVA Island')
+        [System.Windows.Automation.AutomationElement]::FromHandle($h2).FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) | ForEach-Object { $n = $_.Current.Name; if ($n -match 'GPU|Graphics|NVIDIA|Intel|Microsoft Basic|Dedikasi|Terpakai|Suhu|Disk|Unduh') { Write-Host ('  perf text: ' + $n) } }
+        Check 'PERFORMANCE: GPU temperature is N/A, never estimated' ((Find-Element 'PerfGpuTemp').Current.Name -match 'N/A')
+        Check 'PERFORMANCE: disk and network section is present' ($null -ne (Find-Element 'PerfDiskRead') -and $null -ne (Find-Element 'PerfNetDown'))
+        Shot '50-performance-dashboard'
+        $c = $cpuV.Current.BoundingRectangle; $r = $ramV.Current.BoundingRectangle
+        $gc = $gpuCount.Current.BoundingRectangle; $st = (Find-Element 'PerfStatus').Current.BoundingRectangle
+        $pitch = $r.X - $c.X; $height = $st.Y - $c.Y - 32
+        Shot-Rect '51-performance-cpu' ($c.X - 16) ($c.Y - 34) ($pitch - 4) $height
+        Shot-Rect '52-performance-ram' ($r.X - 16) ($r.Y - 34) ($pitch - 4) $height
+        Shot-Rect '53-performance-gpu' ($r.X - 16 + $pitch) ($c.Y - 34) ($gc.X + $gc.Width + 18 - ($r.X - 16 + $pitch)) $height
+        $used = Measure-Cpu 15
+        Write-Host ("CPU with the Performance dashboard open (sampling every 2 s): {0:N0} ms over 15 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+        Check 'dashboard open CPU below 5% of one core' ($used -lt 750)
+        Click 'PerfDiskNetToggle'
+        Check 'disk and network section can be hidden and the choice is saved' ((Saved) -match '"ShowDiskNetwork": false')
+        Click 'PerfDiskNetToggle'
+        Click-Outside
+        Start-Sleep -Seconds 3
+        $used = Measure-Cpu 10
+        Write-Host ("CPU after the Performance dashboard is closed (sampling stopped): {0:N0} ms over 10 s; working set {1:N0} MB" -f $used, ($script:app.WorkingSet64 / 1MB))
+        Check 'closed dashboard stops sampling: CPU back below 1% of one core' ($used -lt 150)
+        Click 'CompactButton'
+        Click 'NavSettings'
         Click 'TabBackground'
         Click 'ResetButton'
-        Check 'Restore Defaults brings the idle, hover and lyrics options back' ((Saved) -match '"IdleStyle": "Minimal"' -and (Get-Content $settings -Raw) -match '"HoverExpand": true' -and (Get-Content $settings -Raw) -match '"AutoCollapse": true' -and (Get-Content $settings -Raw) -match '"OnlineLyrics": true')
+        Check 'Restore Defaults brings the idle, hover and lyrics options back' ((Saved) -match '"IdleStyle": "Minimal"' -and (Get-Content $settings -Raw) -match '"HoverExpand": true' -and (Get-Content $settings -Raw) -match '"AutoCollapse": true' -and (Get-Content $settings -Raw) -match '"OnlineLyrics": true' -and (Get-Content $settings -Raw) -match '"MinimalLyricsIdle": true' -and (Get-Content $settings -Raw) -match '"GlassProfile": "Balanced"')
         Check 'Restore Defaults brings the new options back' ((Saved) -match '"ClosedWidth": 200' -and (Get-Content $settings -Raw) -match '"ShowClock": true' -and (Get-Content $settings -Raw) -match '"GlassIntensity": 1[,\r\n]')
         Click 'TabGeneral'
         Click 'QuitButton'

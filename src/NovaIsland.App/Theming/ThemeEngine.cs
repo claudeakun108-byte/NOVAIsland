@@ -33,9 +33,9 @@ public static class ThemeEngine
 
         var rim = theme.Border;
         target["Theme.Rim"] = Gradient(new Point(0, 0), new Point(0.35, 1),
-            (White(0.14 + (0.5 * rim)), 0),
-            (White(0.04 + (0.1 * rim)), 0.45),
-            (White(0.03 + (0.08 * rim)), 1));
+            (White(0.08 + (0.36 * rim)), 0),
+            (White(0.03 + (0.08 * rim)), 0.45),
+            (White(0.02 + (0.06 * rim)), 1));
 
         var light = theme.Highlight;
         target["Theme.Sheen"] = Gradient(new Point(0, 0), new Point(0, 1),

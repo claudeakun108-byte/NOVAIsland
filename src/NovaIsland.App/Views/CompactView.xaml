@@ -104,6 +104,48 @@
 <DataTrigger Binding="{Binding IsMusicPill}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></ProgressBar.Style>
             </ProgressBar>
 
+            <!-- Minimal lyrics idle: only the line being sung. No artwork, title, controls or progress. -->
+            <Grid x:Name="MinimalHost" Margin="22,0,22,0" VerticalAlignment="Center">
+                <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding Activity}" Value="MusicMinimal"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                <TextBlock x:Name="MinimalLine" Text="{Binding Minimal.Text}" FontSize="{Binding MinimalFontSize}" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" TextAlignment="Center"
+                           HorizontalAlignment="Stretch" Margin="14,0,14,1">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+                            <Setter Property="Foreground" Value="White" />
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Minimal.Mode}" Value="Title"><Setter Property="Foreground" Value="#B3FFFFFF" /><Setter Property="FontWeight" Value="Normal" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Minimal.Mode}" Value="Status"><Setter Property="Foreground" Value="#8CFFFFFF" /><Setter Property="FontWeight" Value="Normal" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Minimal.Mode}" Value="Searching"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Minimal.Mode}" Value="Gap"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Minimal.Mode}" Value="Mark"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Settings.MinimalAlign}" Value="Left"><Setter Property="TextAlignment" Value="Left" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Settings.MinimalAlign}" Value="Right"><Setter Property="TextAlignment" Value="Right" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- Searching: three quiet dots. -->
+                <TextBlock x:Name="MinimalDots" Text="···" FontSize="16" FontWeight="Bold" Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0">
+                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding Minimal.Mode}" Value="Searching"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <!-- Gap between lines, or lyrics hidden by choice: only the mark. -->
+                <Viewbox x:Name="MinimalMark" Width="13" Height="13" Opacity="0.55" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Viewbox.Style><Style TargetType="Viewbox"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding Minimal.Mode}" Value="Gap"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+<DataTrigger Binding="{Binding Minimal.Mode}" Value="Mark"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Viewbox.Style>
+                    <Path Data="{StaticResource Nova.MarkPath}" Stroke="{DynamicResource Theme.Mark}" StrokeThickness="4.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
+                </Viewbox>
+                <!-- Paused: a very quiet marker; the line stays where it was. -->
+                <TextBlock x:Name="MinimalPause" Text="II" FontSize="8" FontWeight="Bold" Foreground="#80FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-6,0">
+                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+<DataTrigger Binding="{Binding Minimal.Paused}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+            </Grid>
+
             <Grid Margin="14,0,16,0">
                 <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
 <DataTrigger Binding="{Binding Activity}" Value="Prayer"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
