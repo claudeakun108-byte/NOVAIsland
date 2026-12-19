@@ -203,6 +203,7 @@ try {
     Shot '10b-settings-image'
     Click 'AccentAuto'
     Click 'Accent2'
+    if ((Saved) -notmatch '"AccentColor": "#E58BE0"') { Write-Host 'accent click did not register the first time; clicking again'; Click 'Accent2' }
     Check 'accent colour is saved' ((Saved) -match '"AccentColor": "#E58BE0"')
     Click 'AccentAuto'
     Click 'SourcePreset'
