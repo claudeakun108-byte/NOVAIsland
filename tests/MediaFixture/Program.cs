@@ -17,6 +17,7 @@ var songs = new[]
 {
     (Title: "Fixture Song", Artist: "Fixture Artist", Seconds: 180),
     (Title: "Fixture Song Two", Artist: "Fixture Artist", Seconds: 200),
+    (Title: "Fixture Song Three", Artist: "Fixture Artist", Seconds: 210),
 };
 var current = 0;
 
