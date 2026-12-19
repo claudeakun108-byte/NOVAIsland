@@ -3,6 +3,7 @@ using NovaIsland.Core.Logging;
 using NovaIsland.Core.Music;
 using NovaIsland.Core.Mvvm;
 using NovaIsland.Core.Performance;
+using NovaIsland.Core.Visibility;
 using NovaIsland.Core.Prayer;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
@@ -1621,6 +1622,333 @@ Test("performance view model: samples only count while active, N/A when unavaila
     Equal(2, changes.Count);
     vm.Apply(snap);
     True(!vm.HasData, "a late sample cannot revive a closed page");
+});
+
+// ---- Stage 2A: auto-hide state machine (Core only; nothing is wired to the window yet) ----
+static TimeSpan Sec(double seconds) => TimeSpan.FromSeconds(seconds);
+static AutoHideMachine NewMachine(bool enabled = true) => new(new AutoHideOptions(enabled), TimeSpan.Zero);
+
+Test("auto-hide settings: default OFF, 8 s and 60 s, clamped, saved, restored, and old files still load", () =>
+{
+    var d = new AppSettings();
+    True(!d.AutoHide, "off by default");
+    Equal(8.0, d.AutoHideTimeout);
+    Equal(60.0, d.AutoHideSettingsTimeout);
+    True(d.HotZone, "hot zone allowed by default");
+    d.AutoHideTimeout = 1; Equal(3.0, d.AutoHideTimeout);
+    d.AutoHideTimeout = 500; Equal(30.0, d.AutoHideTimeout);
+    d.AutoHideTimeout = double.NaN; Equal(8.0, d.AutoHideTimeout);
+    d.AutoHideSettingsTimeout = 1; Equal(10.0, d.AutoHideSettingsTimeout);
+    d.AutoHideSettingsTimeout = 9999; Equal(300.0, d.AutoHideSettingsTimeout);
+    var directory = Directory.CreateTempSubdirectory("nova-test-");
+    try
+    {
+        var store = new SettingsStore(Path.Combine(directory.FullName, "settings.json"));
+        var s = new AppSettings { AutoHide = true, AutoHideTimeout = 12, AutoHideSettingsTimeout = 90, HotZone = false };
+        True(store.Save(s), "saved");
+        var loaded = store.Load();
+        True(loaded.AutoHide && !loaded.HotZone, "bools");
+        Equal(12.0, loaded.AutoHideTimeout);
+        Equal(90.0, loaded.AutoHideSettingsTimeout);
+        var options = AutoHideOptions.From(loaded);
+        True(options.Enabled, "options follow settings");
+        Equal(Sec(12), options.IdleTimeout);
+        loaded.Reset();
+        True(!loaded.AutoHide && loaded.HotZone && loaded.AutoHideTimeout == 8, "restore defaults");
+        File.WriteAllText(Path.Combine(directory.FullName, "old.json"), "{\"Preset\":\"Rose\"}");
+        True(!new SettingsStore(Path.Combine(directory.FullName, "old.json")).Load().AutoHide, "old file: still off");
+    }
+    finally
+    {
+        directory.Delete(true);
+    }
+});
+
+Test("activity classification: every source is Prevents, Extends or Neutral as agreed", () =>
+{
+    var prevents = new[] { ActivitySource.MusicPlaying, ActivitySource.PrayerPreview, ActivitySource.SettingsOpen, ActivitySource.Dialog, ActivitySource.KeyboardMode, ActivitySource.PointerInside };
+    var extends = new[] { ActivitySource.MusicPaused, ActivitySource.MusicStopped, ActivitySource.LyricsPageNoMusic, ActivitySource.PerformancePage, ActivitySource.Notification, ActivitySource.UserInteraction };
+    var neutral = new[] { ActivitySource.PointerOutside, ActivitySource.ThemeOrDpiChange, ActivitySource.FullScreen };
+    foreach (var x in prevents) { Equal(ActivityClass.Prevents, ActivityRules.Classify(x).Class); }
+    foreach (var x in extends) { Equal(ActivityClass.Extends, ActivityRules.Classify(x).Class); }
+    foreach (var x in neutral) { Equal(ActivityClass.Neutral, ActivityRules.Classify(x).Class); }
+    Equal(Enum.GetValues<ActivitySource>().Length, prevents.Length + extends.Length + neutral.Length);
+    // only things that start or announce something wake a hidden island; endings and pages do not
+    True(ActivityRules.Classify(ActivitySource.MusicPlaying).RevealsWhenHidden && ActivityRules.Classify(ActivitySource.Notification).RevealsWhenHidden, "start wakes");
+    True(!ActivityRules.Classify(ActivitySource.MusicPaused).RevealsWhenHidden && !ActivityRules.Classify(ActivitySource.MusicStopped).RevealsWhenHidden, "end does not wake");
+    True(!ActivityRules.Classify(ActivitySource.PointerInside).RevealsWhenHidden, "pointer does not wake");
+});
+
+Test("auto-hide: disabled machine never hides", () =>
+{
+    var m = NewMachine(false);
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(100)));
+    Equal(AutoHideState.Visible, m.State);
+    Equal(AutoHideAction.None, m.Reveal(RevealReason.Shortcut, Sec(101)));
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.Notification, Sec(102)));
+    True(m.NextCheck(Sec(102)) is null, "nothing to schedule");
+});
+
+Test("auto-hide: idle timeout boundaries (just before, exactly at, after)", () =>
+{
+    var m = NewMachine();
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(7.999)));
+    Equal(AutoHideState.Visible, m.State);
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(8)));
+    Equal(AutoHideState.Hiding, m.State);
+    m.AnimationCompleted(Sec(8.4));
+    Equal(AutoHideState.Hidden, m.State);
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(60)));
+    var custom = new AutoHideMachine(new AutoHideOptions(true, Sec(3)), TimeSpan.Zero);
+    Equal(AutoHideAction.BeginHide, custom.Update(new AutoHideInputs(), Sec(3)));
+});
+
+Test("auto-hide: music playing prevents; pause and stop only restart the 8 s timer", () =>
+{
+    var m = NewMachine();
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(MusicPlaying: true), Sec(1)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(MusicPlaying: true), Sec(600)));
+    Equal(AutoHideState.Visible, m.State);
+    True(m.NextCheck(Sec(600)) is null, "playing: no timer needed");
+    // paused at t=600: timer restarts, hides at 608
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(600)));
+    m.Pulse(ActivitySource.MusicPaused, Sec(600));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(607.9)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(608)));
+    m.AnimationCompleted(Sec(608.4));
+    // a pause or stop while hidden must not wake the island
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.MusicPaused, Sec(700)));
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.MusicStopped, Sec(701)));
+    Equal(AutoHideState.Hidden, m.State);
+    // playing again wakes it
+    Equal(AutoHideAction.BeginReveal, m.Update(new AutoHideInputs(MusicPlaying: true), Sec(702)));
+    Equal(AutoHideState.Revealing, m.State);
+    m.AnimationCompleted(Sec(702.3));
+    Equal(AutoHideState.Visible, m.State);
+});
+
+Test("auto-hide: notification reveals, stays for its own duration, then the idle timer runs", () =>
+{
+    var m = NewMachine();
+    m.Update(new AutoHideInputs(), Sec(8));
+    m.AnimationCompleted(Sec(8.4));
+    Equal(AutoHideAction.BeginReveal, m.Pulse(ActivitySource.Notification, Sec(20), Sec(4.5)));
+    m.AnimationCompleted(Sec(20.3));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(32.4)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(32.5)));
+});
+
+Test("auto-hide: burst of notifications causes one hide, not a cycle per notification", () =>
+{
+    var m = NewMachine();
+    var hides = 0;
+    var reveals = 0;
+    for (var i = 0; i < 50; i++)
+    {
+        var now = Sec(i * 2.0);
+        if (m.Pulse(ActivitySource.Notification, now, Sec(4.5)) == AutoHideAction.BeginReveal) { reveals++; }
+        if (m.Update(new AutoHideInputs(), now) == AutoHideAction.BeginHide) { hides++; }
+    }
+    Equal(0, hides);
+    Equal(0, reveals);
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(120)));
+});
+
+Test("auto-hide: prayer preview, dialog and keyboard mode prevent while active and restart the timer when they end", () =>
+{
+    foreach (var make in new Func<bool, AutoHideInputs>[] { on => new(PrayerPreview: on), on => new(DialogOpen: on), on => new(KeyboardMode: on) })
+    {
+        var m = NewMachine();
+        Equal(AutoHideAction.None, m.Update(make(true), Sec(1)));
+        Equal(AutoHideAction.None, m.Update(make(true), Sec(500)));
+        Equal(AutoHideAction.None, m.Update(make(false), Sec(500)));
+        Equal(AutoHideAction.None, m.Update(make(false), Sec(507.9)));
+        Equal(AutoHideAction.BeginHide, m.Update(make(false), Sec(508)));
+    }
+});
+
+Test("auto-hide: pointer inside prevents; leaving starts a fresh period; pointer outside is neutral", () =>
+{
+    var m = NewMachine();
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(PointerInside: true), Sec(30)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(30)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(37.9)));
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.PointerOutside, Sec(37.9)));
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.ThemeOrDpiChange, Sec(37.9)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(38)));
+});
+
+Test("auto-hide: user interaction restarts the timer, repeatedly", () =>
+{
+    var m = NewMachine();
+    for (var t = 5.0; t < 50; t += 5)
+    {
+        m.Pulse(ActivitySource.UserInteraction, Sec(t));
+        Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(t)));
+    }
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(52.9)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(53)));
+});
+
+Test("auto-hide: open panel is closed first (once), then hides after a short settle", () =>
+{
+    var m = NewMachine();
+    var open = new AutoHideInputs(PanelExpanded: true);
+    Equal(AutoHideAction.RequestCollapse, m.Update(open, Sec(8)));
+    Equal(AutoHideAction.None, m.Update(open, Sec(9)));
+    Equal(AutoHideState.Visible, m.State);
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(10)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(10.9)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(11)));
+});
+
+Test("auto-hide: lyrics and performance pages without music extend once, they do not hold the island", () =>
+{
+    foreach (var page in new[] { ActivitySource.LyricsPageNoMusic, ActivitySource.PerformancePage })
+    {
+        var m = NewMachine();
+        m.Pulse(page, Sec(20));
+        var open = new AutoHideInputs(PanelExpanded: true);
+        Equal(AutoHideAction.None, m.Update(open, Sec(27.9)));
+        Equal(AutoHideAction.RequestCollapse, m.Update(open, Sec(28)));
+        Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(28)));
+        Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(29)));
+    }
+});
+
+Test("auto-hide: open settings prevents while used, demotes after 60 s of no input, and the schedule says when", () =>
+{
+    var m = NewMachine();
+    var settings = new AutoHideInputs(SettingsOpen: true, PanelExpanded: true);
+    Equal(AutoHideAction.None, m.Update(settings, Sec(1)));
+    Equal(AutoHideAction.None, m.Update(settings, Sec(60.9)));
+    Equal(Sec(61), m.NextCheck(Sec(60.9))!.Value);
+    m.Pulse(ActivitySource.UserInteraction, Sec(50));
+    Equal(Sec(110), m.NextCheck(Sec(60.9))!.Value);
+    Equal(AutoHideAction.None, m.Update(settings, Sec(109.9)));
+    Equal(AutoHideAction.RequestCollapse, m.Update(settings, Sec(110)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(110.2)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(111.2)));
+});
+
+Test("auto-hide: activity during the hide animation reverses it instead of starting a new cycle", () =>
+{
+    var m = NewMachine();
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(8)));
+    Equal(AutoHideAction.ReverseHide, m.Pulse(ActivitySource.Notification, Sec(8.2), Sec(4.5)));
+    Equal(AutoHideState.Visible, m.State);
+    // a stop during the hide must not reverse it
+    var n = NewMachine();
+    n.Update(new AutoHideInputs(), Sec(8));
+    Equal(AutoHideAction.None, n.Pulse(ActivitySource.MusicStopped, Sec(8.1)));
+    Equal(AutoHideState.Hiding, n.State);
+    // music starting reverses; the visible island stays
+    var p = NewMachine();
+    p.Update(new AutoHideInputs(), Sec(8));
+    Equal(AutoHideAction.ReverseHide, p.Update(new AutoHideInputs(MusicPlaying: true), Sec(8.2)));
+    Equal(AutoHideAction.None, p.Update(new AutoHideInputs(MusicPlaying: true), Sec(30)));
+    Equal(AutoHideState.Visible, p.State);
+});
+
+Test("auto-hide: hover reveal respects the cooldown, shortcut and activity do not", () =>
+{
+    var m = NewMachine();
+    m.Update(new AutoHideInputs(), Sec(8));
+    m.AnimationCompleted(Sec(8.4));
+    Equal(AutoHideAction.None, m.Reveal(RevealReason.Hover, Sec(8.8)));
+    Equal(AutoHideState.Hidden, m.State);
+    Equal(AutoHideAction.BeginReveal, m.Reveal(RevealReason.Hover, Sec(8.9)));
+    var s = NewMachine();
+    s.Update(new AutoHideInputs(), Sec(8));
+    s.AnimationCompleted(Sec(8.4));
+    Equal(AutoHideAction.BeginReveal, s.Reveal(RevealReason.Shortcut, Sec(8.5)));
+    s.AnimationCompleted(Sec(8.8));
+    // manual reveal restarts a full idle period
+    Equal(AutoHideAction.None, s.Update(new AutoHideInputs(), Sec(16.4)));
+    Equal(AutoHideAction.BeginHide, s.Update(new AutoHideInputs(), Sec(16.5)));
+    var h = NewMachine();
+    h.Update(new AutoHideInputs(), Sec(8));
+    Equal(AutoHideAction.ReverseHide, h.Reveal(RevealReason.Hover, Sec(8.1)));
+});
+
+Test("auto-hide: a random storm of events never produces two hides without a reveal in between, and never hides while prevented", () =>
+{
+    var random = new Random(1234);
+    var m = NewMachine();
+    var inputs = new AutoHideInputs();
+    var hiding = false;
+    var now = TimeSpan.Zero;
+    for (var i = 0; i < 20000; i++)
+    {
+        now += Sec(random.NextDouble() * 3);
+        AutoHideAction action;
+        switch (random.Next(7))
+        {
+            case 0: inputs = inputs with { MusicPlaying = !inputs.MusicPlaying }; action = m.Update(inputs, now); break;
+            case 1: inputs = inputs with { PointerInside = !inputs.PointerInside }; action = m.Update(inputs, now); break;
+            case 2: action = m.Pulse(ActivitySource.Notification, now, Sec(4.5)); break;
+            case 3: action = m.Reveal(RevealReason.Hover, now); break;
+            case 4: m.AnimationCompleted(now); hiding = false; continue;
+            case 5: inputs = inputs with { PanelExpanded = !inputs.PanelExpanded }; action = m.Update(inputs, now); break;
+            default: action = m.Update(inputs, now); break;
+        }
+
+        if (action == AutoHideAction.BeginHide)
+        {
+            True(!hiding, "two hides in a row");
+            True(!inputs.MusicPlaying && !inputs.PointerInside && !inputs.PanelExpanded, "hid while prevented");
+            hiding = true;
+        }
+        else if (action is AutoHideAction.ReverseHide or AutoHideAction.BeginReveal)
+        {
+            hiding = false;
+        }
+    }
+});
+
+Test("auto-hide: full screen beats everything; leaving it restarts the timer", () =>
+{
+    var m = NewMachine();
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(FullScreen: true), Sec(100)));
+    Equal(AutoHideState.Visible, m.State);
+    Equal(AutoHideAction.None, m.Reveal(RevealReason.Shortcut, Sec(101)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(FullScreen: true, MusicPlaying: true), Sec(102)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(110)));
+    Equal(AutoHideAction.None, m.Update(new AutoHideInputs(), Sec(117.9)));
+    Equal(AutoHideAction.BeginHide, m.Update(new AutoHideInputs(), Sec(118)));
+    // while hidden and in full screen nothing wakes it
+    m.AnimationCompleted(Sec(118.4));
+    m.Update(new AutoHideInputs(FullScreen: true), Sec(120));
+    Equal(AutoHideAction.None, m.Pulse(ActivitySource.Notification, Sec(121)));
+    Equal(AutoHideState.Hidden, m.State);
+});
+
+Test("auto-hide: switching the setting off brings a hidden or hiding island back", () =>
+{
+    var m = NewMachine();
+    m.Update(new AutoHideInputs(), Sec(8));
+    m.Options = new AutoHideOptions(false);
+    Equal(AutoHideAction.ReverseHide, m.Update(new AutoHideInputs(), Sec(9)));
+    Equal(AutoHideState.Visible, m.State);
+    m.Options = new AutoHideOptions(true);
+    m.Update(new AutoHideInputs(), Sec(30));
+    m.AnimationCompleted(Sec(30.4));
+    m.Options = new AutoHideOptions(false);
+    Equal(AutoHideAction.BeginReveal, m.Update(new AutoHideInputs(), Sec(31)));
+});
+
+Test("auto-hide: the machine owns no timers or threads and is cheap to call", () =>
+{
+    var m = NewMachine();
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < 200000; i++)
+    {
+        m.Update(new AutoHideInputs(MusicPlaying: i % 2 == 0), Sec(i * 0.001));
+    }
+
+    True(watch.ElapsedMilliseconds < 1000, $"200k updates took {watch.ElapsedMilliseconds} ms");
+    var fields = typeof(AutoHideMachine).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+    True(fields.All(f => !typeof(IDisposable).IsAssignableFrom(f.FieldType) && !f.FieldType.Name.Contains("Timer")), "no disposable or timer fields");
 });
 
 // ---- Opt-in live check of the real LRCLIB endpoint: dotnet run --project tests/NovaIsland.Core.Tests -- --live-lrclib ----

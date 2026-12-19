@@ -108,6 +108,10 @@ public sealed class AppSettings : ObservableObject
     private MinimalAlign _minimalAlign = MinimalAlign.Center;
     private double _performanceInterval = 2;
     private bool _showDiskNetwork = true;
+    private bool _autoHide;
+    private double _autoHideTimeout = 8;
+    private double _autoHideSettingsTimeout = 60;
+    private bool _hotZone = true;
     private double _animationSpeed = 1;
     private double _motion = 0.5;
     private bool _reducedMotion;
@@ -207,6 +211,18 @@ public sealed class AppSettings : ObservableObject
 
     /// <summary>Show the disk and network section of the Performance page.</summary>
     public bool ShowDiskNetwork { get => _showDiskNetwork; set => Set(ref _showDiskNetwork, value); }
+
+    /// <summary>Hide the island upward when nothing relevant is happening. Off by default until validated on a device.</summary>
+    public bool AutoHide { get => _autoHide; set => Set(ref _autoHide, value); }
+
+    /// <summary>Seconds without relevant activity before the island hides, 3-30.</summary>
+    public double AutoHideTimeout { get => _autoHideTimeout; set => Set(ref _autoHideTimeout, Clamp(value, 3, 30, 8)); }
+
+    /// <summary>Seconds without input before an open Settings page stops keeping the island visible, 10-300.</summary>
+    public double AutoHideSettingsTimeout { get => _autoHideSettingsTimeout; set => Set(ref _autoHideSettingsTimeout, Clamp(value, 10, 300, 60)); }
+
+    /// <summary>Allow the narrow top-edge hot zone to reveal a hidden island (used from Stage 2B).</summary>
+    public bool HotZone { get => _hotZone; set => Set(ref _hotZone, value); }
 
     public double Blur { get => _blur; set => Set(ref _blur, Unit(value)); }
 
