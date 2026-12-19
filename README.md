@@ -10,6 +10,9 @@ An original Dynamic Island-style desktop application for Windows.
 - Expanded panel with shortcuts, greeting, battery, network and live CPU use
 - Appearance (adaptive wallpaper colour, 7 presets, manual colours), glass (backdrop, blur, transparency, reflection, border, shadow), motion (speed, bounce, reduced motion), layout (pill size, panel width, left/centre/right, monitor), hide in full screen, notifications. All saved between runs; "Kembalikan ke default" resets
 - Short notices when the charger or network changes
+- Minimal lyrics idle: while music plays the pill shows only the current lyric line (expanded panel keeps artwork, controls and lyric status)
+- Glass profiles Subtle / Balanced / Premium with manual opacity and intensity
+- Performance page (System → Performa PC): CPU, RAM, every GPU adapter, disk and network from real Windows counters; temperature shows N/A
 - Ctrl+Alt+N opens the island for keyboard use; Esc or a click outside closes it
 - Starting the app again opens the panel of the running copy
 

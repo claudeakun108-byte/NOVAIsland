@@ -96,9 +96,9 @@ function Shot-Rect([string]$name, [double]$x, [double]$y, [double]$w, [double]$h
     $w = [Math]::Min([int]$w, $b.Width - $x); $h = [Math]::Min([int]$h, $b.Height - $y)
     Write-Host ('crop {0}: x={1} y={2} w={3} h={4}' -f $name, $x, $y, $w, $h)
     if ($w -le 0 -or $h -le 0) { Write-Host '  crop skipped (empty region)'; return }
-    $bmp = [System.Drawing.Bitmap]::new($w, $h)
+    $bmp = [System.Drawing.Bitmap]::new([int]$w, [int]$h)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen([System.Drawing.Point]::new($x, $y), [System.Drawing.Point]::Empty, [System.Drawing.Size]::new($w, $h))
+    $g.CopyFromScreen([System.Drawing.Point]::new([int]$x, [int]$y), [System.Drawing.Point]::Empty, [System.Drawing.Size]::new([int]$w, [int]$h))
     $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
 function Set-Wallpaper([string]$path) { [void][Nova.Win32]::SystemParametersInfoW(0x14, 0, $path, 3); Start-Sleep -Seconds 3 }
@@ -622,7 +622,7 @@ try {
         Shot '50-performance-dashboard'
         $c = $cpuV.Current.BoundingRectangle; $r = $ramV.Current.BoundingRectangle
         $gc = $gpuCount.Current.BoundingRectangle; $st = (Find-Element 'PerfStatus').Current.BoundingRectangle
-        $pitch = $r.X - $c.X; $height = $st.Y - $c.Y + 20
+        $pitch = $r.X - $c.X; $height = $st.Y - $c.Y - 32
         Shot-Rect '51-performance-cpu' ($c.X - 16) ($c.Y - 34) ($pitch - 4) $height
         Shot-Rect '52-performance-ram' ($r.X - 16) ($r.Y - 34) ($pitch - 4) $height
         Shot-Rect '53-performance-gpu' ($r.X - 16 + $pitch) ($c.Y - 34) ($gc.X + $gc.Width + 18 - ($r.X - 16 + $pitch)) $height
