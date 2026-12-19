@@ -94,6 +94,8 @@ function Shot-Rect([string]$name, [double]$x, [double]$y, [double]$w, [double]$h
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $x = [Math]::Max(0, [int]$x); $y = [Math]::Max(0, [int]$y)
     $w = [Math]::Min([int]$w, $b.Width - $x); $h = [Math]::Min([int]$h, $b.Height - $y)
+    Write-Host ('crop {0}: x={1} y={2} w={3} h={4}' -f $name, $x, $y, $w, $h)
+    if ($w -le 0 -or $h -le 0) { Write-Host '  crop skipped (empty region)'; return }
     $bmp = [System.Drawing.Bitmap]::new($w, $h)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen([System.Drawing.Point]::new($x, $y), [System.Drawing.Point]::Empty, [System.Drawing.Size]::new($w, $h))
@@ -571,6 +573,7 @@ try {
         Click 'CompactButton'
         Click 'NavSettings'
         Click 'TabMusic'
+        Click 'MinimalLyricsToggle'
         Shot '22-settings-music'
         Click 'ShowClockToggle'
         Check 'closed-pill clock option is saved' ((Saved) -match '"ShowClock": false')
@@ -590,6 +593,7 @@ try {
         Click 'AutoCollapseToggle'
         Set-Slider 'AutoCollapseDelaySlider' 2
         Check 'idle style, hover and auto-collapse options are saved' ((Saved) -match '"IdleStyle": "Clock"' -and (Get-Content $settings -Raw) -match '"HoverExpand": false' -and (Get-Content $settings -Raw) -match '"AutoCollapse": false' -and (Get-Content $settings -Raw) -match '"AutoCollapseDelay": 2')
+        Click 'TabGlass'
         Click 'GlassSubtle'
         Check 'glass profile Subtle is saved and is more transparent than Premium' ((Saved) -match '"GlassProfile": "Subtle"')
         Shot '40-glass-subtle'
