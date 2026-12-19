@@ -13,6 +13,10 @@ public sealed record GpuSample(
 {
     /// <summary>Windows exposes no vendor-neutral temperature API, so this is always unavailable unless a real source is added.</summary>
     public double? Temperature => null;
+
+    public string UtilizationText => PerformanceMath.FormatPercent(Utilization);
+    public string MemoryText => $"Dedikasi {PerformanceMath.FormatBytes(DedicatedBytes)} · Bersama {PerformanceMath.FormatBytes(SharedBytes)}";
+    public string UsedText => $"Terpakai {PerformanceMath.FormatBytes(DedicatedUsedBytes)} / {PerformanceMath.FormatBytes(SharedUsedBytes)}";
 }
 
 public sealed record MemorySample(long TotalBytes, long AvailableBytes)

@@ -58,6 +58,7 @@ public partial class IslandView : UserControl
             [IslandState.Lyrics] = Lyrics,
             [IslandState.Prayer] = Prayer,
             [IslandState.System] = SystemPage,
+            [IslandState.Performance] = PerformancePage,
             [IslandState.Settings] = SettingsPage,
             [IslandState.Notification] = Notice,
         };
@@ -221,7 +222,7 @@ public partial class IslandView : UserControl
         IslandState.Home => 0,
         IslandState.Music or IslandState.Lyrics => 1,
         IslandState.Prayer => 2,
-        IslandState.System => 3,
+        IslandState.System or IslandState.Performance => 3,
         IslandState.Settings => 4,
         _ => -1,
     };

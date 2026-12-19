@@ -44,6 +44,14 @@ public enum IdleStyle
     Clock,
 }
 
+/// <summary>Where the line sits inside the minimal pill.</summary>
+public enum MinimalAlign
+{
+    Center,
+    Left,
+    Right,
+}
+
 /// <summary>What the minimal lyrics pill shows when a song has no lyrics.</summary>
 public enum LyricsNotFound
 {
@@ -97,6 +105,7 @@ public sealed class AppSettings : ObservableObject
     private bool _minimalLyricsIdle = true;
     private double _lyricsTransition = 0.25;
     private LyricsNotFound _lyricsNotFound = LyricsNotFound.Status;
+    private MinimalAlign _minimalAlign = MinimalAlign.Center;
     private double _performanceInterval = 2;
     private bool _showDiskNetwork = true;
     private double _animationSpeed = 1;
@@ -188,6 +197,8 @@ public sealed class AppSettings : ObservableObject
 
     /// <summary>Seconds a lyric line takes to fade in, 0.1-0.6.</summary>
     public double LyricsTransition { get => _lyricsTransition; set => Set(ref _lyricsTransition, Clamp(value, 0.1, 0.6, 0.25)); }
+
+    public MinimalAlign MinimalAlign { get => _minimalAlign; set => Set(ref _minimalAlign, Known(value)); }
 
     public LyricsNotFound LyricsNotFound { get => _lyricsNotFound; set => Set(ref _lyricsNotFound, Known(value)); }
 

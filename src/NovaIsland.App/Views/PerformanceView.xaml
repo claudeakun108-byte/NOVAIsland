@@ -1,0 +1,100 @@
+<UserControl x:Class="NovaIsland.App.Views.PerformanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:NovaIsland.App.Controls"
+             Focusable="False" KeyboardNavigation.TabNavigation="Continue">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </UserControl.Resources>
+    <Grid Margin="22,0,22,10" DataContext="{Binding Performance}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="1.35*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- CPU -->
+            <Border x:Name="PerfCpuCard" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,5,0" Padding="14,11">
+                <DockPanel>
+                    <controls:Sparkline DockPanel.Dock="Bottom" Values="{Binding CpuHistory}" Stroke="{DynamicResource Theme.Accent}" Height="30" Margin="0,6,0,0" />
+                    <StackPanel>
+                        <TextBlock Text="CPU" Style="{StaticResource Text.Label}" />
+                        <TextBlock x:Name="PerfCpuValue" Text="{Binding CpuTotalText}" Style="{StaticResource Text.Title}" FontSize="28" FontWeight="Light" Margin="0,2,0,2" />
+                        <TextBlock x:Name="PerfCpuApp" Style="{StaticResource Text.Muted}"><Run Text="NOVA Island " /><Run Text="{Binding CpuAppText, Mode=OneWay}" /></TextBlock>
+                        <TextBlock x:Name="PerfCpuName" Text="{Binding ProcessorText}" Style="{StaticResource Text.Muted}" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                        <TextBlock x:Name="PerfCpuLogical" Text="{Binding LogicalText}" Style="{StaticResource Text.Muted}" FontSize="10.5" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- RAM -->
+            <Border x:Name="PerfRamCard" Grid.Column="1" Style="{StaticResource Card}" Margin="5,0" Padding="14,11">
+                <DockPanel>
+                    <controls:Sparkline DockPanel.Dock="Bottom" Values="{Binding RamHistory}" Stroke="{DynamicResource Theme.Accent}" Height="30" Margin="0,6,0,0" />
+                    <StackPanel>
+                        <TextBlock Text="RAM" Style="{StaticResource Text.Label}" />
+                        <TextBlock x:Name="PerfRamValue" Text="{Binding RamPercentText}" Style="{StaticResource Text.Title}" FontSize="28" FontWeight="Light" Margin="0,2,0,2" />
+                        <TextBlock x:Name="PerfRamUsed" Style="{StaticResource Text.Muted}"><Run Text="Terpakai " /><Run Text="{Binding RamUsedText, Mode=OneWay}" /></TextBlock>
+                        <TextBlock x:Name="PerfRamFree" Style="{StaticResource Text.Muted}"><Run Text="Tersedia " /><Run Text="{Binding RamFreeText, Mode=OneWay}" /></TextBlock>
+                        <TextBlock x:Name="PerfRamTotal" Style="{StaticResource Text.Muted}"><Run Text="Total " /><Run Text="{Binding RamTotalText, Mode=OneWay}" /></TextBlock>
+                        <TextBlock x:Name="PerfRamApp" Style="{StaticResource Text.Muted}" Margin="0,4,0,0"><Run Text="NOVA Island " /><Run Text="{Binding RamAppText, Mode=OneWay}" /></TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- GPU: one entry per adapter -->
+            <Border x:Name="PerfGpuCard" Grid.Column="2" Style="{StaticResource Card}" Margin="5,0,0,0" Padding="14,11">
+                <DockPanel>
+                    <controls:Sparkline DockPanel.Dock="Bottom" Values="{Binding GpuHistory}" Stroke="{DynamicResource Theme.Accent}" Height="30" Margin="0,6,0,0" />
+                    <TextBlock x:Name="PerfGpuTemp" DockPanel.Dock="Bottom" Text="Suhu: N/A" Style="{StaticResource Text.Muted}" FontSize="10.5" Margin="0,4,0,0"
+                               ToolTip="{Binding GpuTemperatureText}" />
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="GPU" Style="{StaticResource Text.Label}" />
+                            <TextBlock x:Name="PerfGpuCount" Text="{Binding GpuCountText}" Style="{StaticResource Text.Muted}" FontSize="10.5" HorizontalAlignment="Right" />
+                        </DockPanel>
+                        <ItemsControl x:Name="PerfGpuList" ItemsSource="{Binding Gpus}" Margin="0,3,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,5">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding UtilizationText}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="6,0,0,0" />
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Text.Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding UsedText}" Style="{StaticResource Text.Muted}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Disk and network: optional, one quiet line. -->
+        <Border x:Name="PerfIoCard" Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,8"
+                Visibility="{Binding DataContext.Settings.ShowDiskNetwork, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Show}}">
+            <UniformGrid Rows="1">
+                <TextBlock x:Name="PerfDiskRead" Style="{StaticResource Text.Muted}"><Run Text="Disk baca " /><Run Text="{Binding DiskReadText, Mode=OneWay}" Foreground="White" /></TextBlock>
+                <TextBlock x:Name="PerfDiskWrite" Style="{StaticResource Text.Muted}"><Run Text="tulis " /><Run Text="{Binding DiskWriteText, Mode=OneWay}" Foreground="White" /></TextBlock>
+                <TextBlock x:Name="PerfNetDown" Style="{StaticResource Text.Muted}"><Run Text="Unduh " /><Run Text="{Binding NetDownText, Mode=OneWay}" Foreground="White" /></TextBlock>
+                <TextBlock x:Name="PerfNetUp" Style="{StaticResource Text.Muted}"><Run Text="Unggah " /><Run Text="{Binding NetUpText, Mode=OneWay}" Foreground="White" /></TextBlock>
+            </UniformGrid>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,8,0,0">
+            <CheckBox x:Name="PerfDiskNetToggle" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Content="Disk &amp; jaringan"
+                      IsChecked="{Binding DataContext.Settings.ShowDiskNetwork, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+            <TextBlock x:Name="PerfStatus" Style="{StaticResource Text.Muted}" FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="Data langsung dari Windows · sampel berhenti saat halaman ini ditutup" />
+        </DockPanel>
+    </Grid>
+</UserControl>

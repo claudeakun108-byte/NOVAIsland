@@ -1484,8 +1484,10 @@ Test("performance geometry: Performance is an expanded page and Back returns to 
     var vm = new IslandViewModel(new AppSettings());
     vm.ShowPerformanceCommand.Execute(null);
     Equal(IslandState.Performance, vm.State);
+    True(vm.Performance.Active, "sampling starts with the page");
     vm.BackCommand.Execute(null);
     Equal(IslandState.System, vm.State);
+    True(!vm.Performance.Active, "sampling stops when the page closes");
 });
 
 // ---- Stage 1G: performance data ----
@@ -1542,6 +1544,20 @@ Test("performance: GPU engine instances are parsed and summed per adapter, so tw
     Equal(25.0, util["0x00000000_0x0000aaaa"]);
     Equal(40.0, util["0x00000000_0x0000bbbb"]);
     Equal("0x00000000_0x0000abcd", PerformanceMath.LuidKey(0, 0xABCD));
+});
+
+Test("performance: adapter memory is summed per LUID and the software renderer is hidden when real GPUs exist", () =>
+{
+    var sums = PerformanceMath.SumByAdapter(new (string, double)[]
+    {
+        ("luid_0x00000000_0x0000AAAA_phys_0", 100), ("luid_0x00000000_0x0000BBBB_phys_0", 7), ("luid_0x00000000_0x0000AAAA_phys_1", 50), ("x", 5), ("luid_0x00000000_0x0000CCCC_phys_0", -1),
+    });
+    Equal(2, sums.Count);
+    Equal(150L, sums["0x00000000_0x0000aaaa"]);
+    GpuSample G(string n, bool soft) => new(n, 0, 0, soft, n, null, null, null);
+    var mixed = PerformanceMath.PreferHardware([G("Microsoft Basic Render Driver", true), G("Intel UHD", false), G("NVIDIA MX230", false)]);
+    Equal(2, mixed.Count);
+    Equal(1, PerformanceMath.PreferHardware([G("Microsoft Basic Render Driver", true)]).Count);
 });
 
 Test("performance: history keeps a fixed length and unavailable readings do not break the time axis", () =>

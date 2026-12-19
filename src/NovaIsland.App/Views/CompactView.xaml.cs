@@ -14,12 +14,62 @@ public partial class CompactView : UserControl
     private readonly double[] _levels = new double[4];
 
     private Func<bool> _animate = () => false;
+    private IslandViewModel? _viewModel;
+    private MinimalMode _lastMode;
+    private string _lastText = "";
 
     /// <summary>Lets the lyrics strip animate its line changes, unless motion is reduced.</summary>
     public void Attach(IslandViewModel viewModel, Func<bool> animationsEnabled)
     {
         _animate = animationsEnabled;
         viewModel.Music.PropertyChanged += OnMusicChanged;
+        _viewModel = viewModel;
+        viewModel.PropertyChanged += OnViewModelChanged;
+        IsVisibleChanged += (_, _) => UpdateDots();
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(IslandViewModel.Minimal) || _viewModel is not { } vm)
+        {
+            return;
+        }
+
+        var display = vm.Minimal;
+        var changed = display.Mode != _lastMode || display.Text != _lastText;
+        _lastMode = display.Mode;
+        _lastText = display.Text;
+        UpdateDots();
+
+        // The text is already replaced; the new line fades in. Reduced motion shows it at once.
+        if (changed && MinimalHost.IsVisible && _animate() && display.Mode is MinimalMode.Line or MinimalMode.Title or MinimalMode.Status)
+        {
+            var seconds = Math.Clamp(vm.Settings.LyricsTransition, 0.1, 0.6);
+            MinimalLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(seconds))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            });
+        }
+    }
+
+    /// <summary>The dots breathe only while they are on screen and motion is allowed; nothing runs otherwise.</summary>
+    private void UpdateDots()
+    {
+        var searching = _viewModel is { } vm && vm.Minimal.Mode == MinimalMode.Searching && MinimalHost.IsVisible;
+        if (searching && _animate())
+        {
+            MinimalDots.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(900))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            });
+        }
+        else
+        {
+            MinimalDots.BeginAnimation(OpacityProperty, null);
+            MinimalDots.Opacity = 1;
+        }
     }
 
     public void ResetLevels()

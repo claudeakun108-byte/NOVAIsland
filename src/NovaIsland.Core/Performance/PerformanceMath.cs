@@ -138,6 +138,45 @@ public static class PerformanceMath
         return result;
     }
 
+    /// <summary>LUID of a GPU Adapter Memory instance such as <c>luid_0x00000000_0x0000ABCD_phys_0</c>.</summary>
+    public static bool TryParseAdapterInstance(string instance, out string luid)
+    {
+        luid = "";
+        var l = instance.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+        var p = instance.IndexOf("_phys_", StringComparison.OrdinalIgnoreCase);
+        if (l < 0 || p <= l)
+        {
+            return false;
+        }
+
+        luid = instance.Substring(l + 5, p - l - 5).ToLowerInvariant();
+        return luid.Length > 0;
+    }
+
+    /// <summary>Sums a counter per adapter (used for dedicated and shared memory in use).</summary>
+    public static IReadOnlyDictionary<string, long> SumByAdapter(IEnumerable<(string Instance, double Value)> values)
+    {
+        var result = new Dictionary<string, long>();
+        foreach (var (instance, value) in values)
+        {
+            if (!TryParseAdapterInstance(instance, out var luid) || double.IsNaN(value) || double.IsInfinity(value) || value < 0)
+            {
+                continue;
+            }
+
+            result[luid] = result.GetValueOrDefault(luid) + (long)value;
+        }
+
+        return result;
+    }
+
+    /// <summary>Hardware adapters only; the software renderer Windows always lists is kept only when nothing else exists.</summary>
+    public static IReadOnlyList<GpuSample> PreferHardware(IReadOnlyList<GpuSample> adapters)
+    {
+        var hardware = adapters.Where(a => !a.IsSoftware).ToList();
+        return hardware.Count > 0 ? hardware : adapters;
+    }
+
     /// <summary>Normalises a DXGI LUID (high, low) to the form used in counter instance names.</summary>
     public static string LuidKey(int high, uint low) =>
         string.Create(CultureInfo.InvariantCulture, $"0x{(uint)high:x8}_0x{low:x8}");

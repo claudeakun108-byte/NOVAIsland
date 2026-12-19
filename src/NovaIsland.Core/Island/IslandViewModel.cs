@@ -87,6 +87,9 @@ public sealed class IslandViewModel : ObservableObject
 
     public StatusViewModel Status { get; } = new();
 
+    /// <summary>Live PC readings; active (and sampled) only while the Performance page is open.</summary>
+    public NovaIsland.Core.Performance.PerformanceViewModel Performance { get; } = new();
+
     public MusicViewModel Music { get; } = new();
 
     public PrayerViewModel Prayer { get; } = new();
@@ -194,9 +197,13 @@ public sealed class IslandViewModel : ObservableObject
         private set
         {
             var wasExpanded = IsExpanded;
-            if (Set(ref _state, value) && wasExpanded != IsExpanded)
+            if (Set(ref _state, value))
             {
-                Raise(nameof(IsExpanded));
+                Performance.Active = value == IslandState.Performance;
+                if (wasExpanded != IsExpanded)
+                {
+                    Raise(nameof(IsExpanded));
+                }
             }
         }
     }
