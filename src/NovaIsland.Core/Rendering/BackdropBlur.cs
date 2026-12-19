@@ -1,7 +1,7 @@
 namespace NovaIsland.Core.Rendering;
 
 /// <summary>
-/// Makes a small frosted BGRA image: average down, box blur twice, lift saturation. The view stretches the
+/// Makes a small frosted BGRA image: average down, box blur twice, tone saturation down so a vivid wallpaper does not tint the glass. The view stretches the
 /// result back up, so the work stays tiny. Strength is 0-1.
 /// </summary>
 public static class BackdropBlur
@@ -112,14 +112,17 @@ public static class BackdropBlur
         }
     }
 
+    /// <summary>Share of the wallpaper's colour that stays in the glass (1 = unchanged).</summary>
+    public const double ColourKept = 0.65;
+
     private static int Saturate(int p)
     {
         int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
         var grey = ((r * 3) + (g * 6) + b) / 10;
-        return Pack(Boost(r, grey), Boost(g, grey), Boost(b, grey));
+        return Pack(Tone(r, grey), Tone(g, grey), Tone(b, grey));
     }
 
-    private static int Boost(int channel, int grey) => Math.Clamp(grey + ((channel - grey) * 3 / 2), 0, 255);
+    private static int Tone(int channel, int grey) => Math.Clamp(grey + (int)Math.Round((channel - grey) * ColourKept), 0, 255);
 
     private static int Pack(int r, int g, int b) => unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
 }

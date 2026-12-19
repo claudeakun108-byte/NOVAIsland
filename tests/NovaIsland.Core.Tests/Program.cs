@@ -301,8 +301,9 @@ Test("wallpaper sampling follows the screen position", () =>
         .Select(i => (i % 200) < 100 ? unchecked((int)0xFFFF0000) : unchecked((int)0xFF0000FF)).ToArray();
     var left = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 100, 0, 400, 100, 8, 2, 0);
     var right = BackdropBlur.FromWallpaper(image, 200, 100, 2000, 1000, 1500, 0, 400, 100, 8, 2, 0);
-    True(left.All(p => p == unchecked((int)0xFFFF0000)), "left");
-    True(right.All(p => p == unchecked((int)0xFF0000FF)), "right");
+    // Colour is toned down, so compare which channel dominates rather than the exact value.
+    True(left.All(p => ((p >> 16) & 255) > (p & 255) + 40), "left");
+    True(right.All(p => (p & 255) > ((p >> 16) & 255) + 40), "right");
 });
 
 Test("activity changes the compact pill", () =>
@@ -325,6 +326,15 @@ Test("backdrop blur keeps a flat colour and shrinks the image", () =>
     var result = BackdropBlur.Process(source, 64, 32);
     Equal(8 * 4, result.Length);
     True(result.All(p => p == unchecked((int)0xFF808080)), "colour changed");
+});
+
+Test("backdrop blur tones a vivid colour down instead of boosting it", () =>
+{
+    var green = unchecked((int)0xFF28B45A);
+    var result = BackdropBlur.Process(Enumerable.Repeat(green, 64 * 32).ToArray(), 64, 32)[0];
+    int Spread(int p) { int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255; return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)); }
+    True(Spread(result) < Spread(green), "less colourful than the source");
+    True(Spread(result) > 0, "still tinted, so the background is felt");
 });
 
 Test("host window fits every shape at the largest sizes with overshoot", () =>
