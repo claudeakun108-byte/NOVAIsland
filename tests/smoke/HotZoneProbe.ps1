@@ -70,11 +70,17 @@ function Read-Target {
 }
 function Start-Target([string]$mode) {
     Remove-Item $script:stateFile -ErrorAction SilentlyContinue
-    $pwsh = (Get-Process -Id $PID).Path
-    $script:targetProc = Start-Process -FilePath $pwsh -ArgumentList @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'ProbeTarget.ps1'), $mode, $script:stateFile) -PassThru
+    $errFile = Join-Path $Out 'target-error.txt'
+    Remove-Item $errFile -ErrorAction SilentlyContinue
+    # Windows PowerShell 5.1: it ships with WinForms and compiles the helper type without extra assembly paths.
+    $script:targetProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'ProbeTarget.ps1'), $mode, $script:stateFile) -PassThru -RedirectStandardError $errFile
     for ($i = 0; $i -lt 60 -and -not (Test-Path $script:stateFile); $i++) { Pump 250 }
     Pump 800
-    Step "target window '$mode' ready: $(Test-Path $script:stateFile)"
+    $ready = Test-Path $script:stateFile
+    Step "target window '$mode' ready: $ready"
+    if (-not $ready) {
+        Say ("  target exited=$($script:targetProc.HasExited); stderr: " + ((Get-Content $errFile -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' '))
+    }
 }
 function Stop-Target { if ($script:targetProc) { Stop-Process -Id $script:targetProc.Id -Force -ErrorAction SilentlyContinue; $script:targetProc = $null }; Pump 300 }
 function Close-App($app) {
