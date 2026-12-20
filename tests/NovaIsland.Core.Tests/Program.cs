@@ -1951,6 +1951,35 @@ Test("auto-hide: the machine owns no timers or threads and is cheap to call", ()
     True(fields.All(f => !typeof(IDisposable).IsAssignableFrom(f.FieldType) && !f.FieldType.Name.Contains("Timer")), "no disposable or timer fields");
 });
 
+// ---- Stage 2B: hot zone geometry ----
+Test("hot zone: 160 x 3 DIP converted with the monitor DPI at 100, 125, 150 and 200 percent", () =>
+{
+    var expected = new (int Dpi, int Width, int Height)[] { (96, 160, 3), (120, 200, 4), (144, 240, 5), (192, 320, 6) };
+    foreach (var (dpi, width, height) in expected)
+    {
+        var zone = HotZoneGeometry.Compute(hostWidthPixels: 2000, workWidthPixels: 3840, dpi);
+        var scaled = new[] { 160 * dpi / 96, (int)Math.Ceiling(3 * dpi / 96.0) };
+        Equal(width, zone.Width);
+        Equal(height, zone.Height);
+        Equal(scaled[0], zone.Width);
+        Equal(0, zone.Y);
+        Equal((2000 - width) / 2, zone.X);
+    }
+});
+
+Test("hot zone: never thinner than 2 px, never wider than a quarter of the work area or the host, always centred", () =>
+{
+    True(HotZoneGeometry.Compute(760, 1920, 48).Height >= 2, "tiny DPI still reachable");
+    Equal(1, HotZoneGeometry.Compute(760, 1920, 0).Width > 0 ? 1 : 0);
+    var narrow = HotZoneGeometry.Compute(1200, 400, 192);
+    Equal(100, narrow.Width);
+    var small = HotZoneGeometry.Compute(90, 3000, 192);
+    Equal(90, small.Width);
+    Equal(0, small.X);
+    var odd = HotZoneGeometry.Compute(761, 1920, 96);
+    Equal((761 - odd.Width) / 2, odd.X);
+});
+
 // ---- Opt-in live check of the real LRCLIB endpoint: dotnet run --project tests/NovaIsland.Core.Tests -- --live-lrclib ----
 if (args.Contains("--live-lrclib"))
 {

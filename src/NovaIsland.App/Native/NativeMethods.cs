@@ -94,6 +94,13 @@ internal static class NativeMethods
         public IntPtr LParam;
     }
 
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+
+    /// <summary>On success the system owns the region; it must not be used or freed afterwards.</summary>
+    [DllImport("user32.dll")]
+    public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
 

@@ -18,6 +18,7 @@ using NovaIsland.Core.Island;
 using NovaIsland.Core.Logging;
 using NovaIsland.Core.Music;
 using NovaIsland.Core.Performance;
+using NovaIsland.Core.Visibility;
 using NovaIsland.Core.Prayer;
 using NovaIsland.Core.Rendering;
 using NovaIsland.Core.Settings;
@@ -317,6 +318,10 @@ public partial class IslandWindow : Window
     private IntPtr WndProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         _fullScreen?.HandleMessage(message, wParam, lParam);
+        if (HotZoneProbe)
+        {
+            ProbeMessage(message);
+        }
 
         switch (message)
         {
@@ -1016,6 +1021,48 @@ public partial class IslandWindow : Window
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, NativeMethods.SwpNoActivate);
         _log.Info($"Placed {_viewModel.Settings.Position} at {bounds.Left},{bounds.Top} {bounds.Width}x{bounds.Height} dpi {monitor.Dpi}, inset {Placement.TopInset(_viewModel.Settings.Position, _viewModel.Settings.VerticalOffset)}, island top {View.IslandTop:0.#}");
         UpdateBackdrop(CurrentBackground());
+        if (HotZoneProbe)
+        {
+            ApplyHotZoneProbe(bounds.Left, bounds.Top, bounds.Width, monitor.WorkArea.Width, (int)monitor.Dpi);
+        }
+    }
+
+    /// <summary>
+    /// Experiment only (NOVA_HOTZONE_PROBE=1): clip the layered window to the hot zone strip and give it a nearly
+    /// invisible (alpha 1) background so the strip can be hit-tested, then log which mouse messages reach it.
+    /// Used by tests/smoke/HotZoneProbe.ps1 to answer whether a window region can receive hover without taking clicks.
+    /// </summary>
+    private static readonly bool HotZoneProbe = Environment.GetEnvironmentVariable("NOVA_HOTZONE_PROBE") == "1";
+    private readonly Dictionary<int, int> _probeCounts = [];
+
+    private void ApplyHotZoneProbe(int hostLeft, int hostTop, int hostWidth, int workWidth, int dpi)
+    {
+        if (_source is null)
+        {
+            return;
+        }
+
+        var zone = HotZoneGeometry.Compute(hostWidth, workWidth, dpi);
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(1, 255, 255, 255));
+        var region = NativeMethods.CreateRectRgn(zone.X, zone.Y, zone.X + zone.Width, zone.Y + zone.Height);
+        var result = NativeMethods.SetWindowRgn(_source.Handle, region, true);
+        _log.Info($"HOTZONE probe rect x={hostLeft + zone.X} y={hostTop + zone.Y} w={zone.Width} h={zone.Height} dpi={dpi} region={(result != 0 ? "set" : "FAILED")}");
+    }
+
+    private void ProbeMessage(int message)
+    {
+        if (message is not (0x0084 or 0x0200 or 0x0201 or 0x0202 or 0x02A3))
+        {
+            return;
+        }
+
+        _probeCounts[message] = _probeCounts.GetValueOrDefault(message) + 1;
+        var count = _probeCounts[message];
+        if (count <= 3 || count % 50 == 0)
+        {
+            var name = message switch { 0x0084 => "WM_NCHITTEST", 0x0200 => "WM_MOUSEMOVE", 0x0201 => "WM_LBUTTONDOWN", 0x0202 => "WM_LBUTTONUP", _ => "WM_MOUSELEAVE" };
+            _log.Info($"HOTZONE msg {name} #{count}");
+        }
     }
 
     private void UpdateDisplayButtons(int monitorCount)
