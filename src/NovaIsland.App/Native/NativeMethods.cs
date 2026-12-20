@@ -19,6 +19,7 @@ internal static class NativeMethods
     public static readonly IntPtr HwndTopMost = new(-1);
 
     public const int WhMouseLl = 14;
+    public const int WmMouseMove = 0x0200;
     public const int WmLButtonDown = 0x0201;
     public const int WmRButtonDown = 0x0204;
     public const int WmMButtonDown = 0x0207;
@@ -94,12 +95,9 @@ internal static class NativeMethods
         public IntPtr LParam;
     }
 
-    [DllImport("gdi32.dll")]
-    public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
-
-    /// <summary>On success the system owns the region; it must not be used or freed afterwards.</summary>
+    /// <summary>Counts USER objects (flag 1) or GDI objects (flag 0) of a process; hooks are USER objects.</summary>
     [DllImport("user32.dll")]
-    public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
+    public static extern uint GetGuiResources(IntPtr process, uint flags);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     public static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
