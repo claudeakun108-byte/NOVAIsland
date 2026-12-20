@@ -34,9 +34,9 @@ function New-Target([bool]$maximizedWindow) {
     return $form
 }
 function Pump([int]$ms) { $end = [DateTime]::UtcNow.AddMilliseconds($ms); while ([DateTime]::UtcNow -lt $end) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } }
-function Move([int]$x, [int]$y) { [void][Nova.Probe]::SetCursorPos($x, $y); Pump 120 }
+function Move-Cursor([int]$x, [int]$y) { [void][Nova.Probe]::SetCursorPos($x, $y); Pump 120 }
 function Click-At([int]$x, [int]$y) {
-    Move $x $y
+    Move-Cursor $x $y
     [Nova.Probe]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Pump 60
     [Nova.Probe]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Pump 250
 }
@@ -69,10 +69,10 @@ Pump 1500
 function Run-Round([string]$label) {
     Say "--- $label ---"
     # 1. hover over the strip
-    Move 50 500
+    Move-Cursor 50 500
     $before = Count 'WM_MOUSEMOVE'
-    Move $cx $cy
-    Move ($cx + 3) $cy
+    Move-Cursor $cx $cy
+    Move-Cursor ($cx + 3) $cy
     $after = Count 'WM_MOUSEMOVE'
     Say ("hover: strip received WM_MOUSEMOVE {0} -> {1} ({2})" -f $before, $after, $(if ($after -gt $before) { 'RECEIVES HOVER' } else { 'NO HOVER' }))
 
@@ -110,7 +110,7 @@ function Run-Round([string]$label) {
 
     # 5. quick pass through the strip
     $before = Count 'WM_MOUSEMOVE'
-    Move ($x - 60) 0
+    Move-Cursor ($x - 60) 0
     [void][Nova.Probe]::SetCursorPos($x + $w + 60, 0); Pump 120
     $fast = (Count 'WM_MOUSEMOVE') - $before
     Say ("quick jump across the top edge past the strip: $fast WM_MOUSEMOVE (the app must filter by dwell time)")
