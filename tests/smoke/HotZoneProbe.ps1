@@ -33,7 +33,10 @@ function New-Target([bool]$maximizedWindow) {
     $form.Show(); $form.Activate()
     return $form
 }
-function Pump([int]$ms) { $end = [DateTime]::UtcNow.AddMilliseconds($ms); while ([DateTime]::UtcNow -lt $end) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } }
+$script:started = [DateTime]::UtcNow
+function Pump([int]$ms) {
+    if (([DateTime]::UtcNow - $script:started).TotalSeconds -gt 110) { Say 'WATCHDOG: probe took too long, stopping with partial results'; $lines | Set-Content (Join-Path $Out 'hotzone-probe.txt'); Get-Process NovaIsland -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0 }
+    $end = [DateTime]::UtcNow.AddMilliseconds($ms); while ([DateTime]::UtcNow -lt $end) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } }
 function Move-Cursor([int]$x, [int]$y) { [void][Nova.Probe]::SetCursorPos($x, $y); Pump 120 }
 function Click-At([int]$x, [int]$y) {
     Move-Cursor $x $y
@@ -68,6 +71,7 @@ Pump 1500
 
 function Run-Round([string]$label) {
     Say "--- $label ---"
+    Say ('  [t+{0:N0}s]' -f ([DateTime]::UtcNow - $script:started).TotalSeconds)
     # 1. hover over the strip
     Move-Cursor 50 500
     $before = Count 'WM_MOUSEMOVE'

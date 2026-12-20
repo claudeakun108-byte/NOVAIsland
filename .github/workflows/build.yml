@@ -38,6 +38,7 @@ jobs:
 
       - name: Hot zone probe (experiment, does not fail the build)
         if: always()
+        timeout-minutes: 3
         shell: pwsh
         continue-on-error: true
         run: ./tests/smoke/HotZoneProbe.ps1 -Exe src/NovaIsland.App/bin/Release/net10.0-windows10.0.19041.0/NovaIsland.exe -Out probe-output
