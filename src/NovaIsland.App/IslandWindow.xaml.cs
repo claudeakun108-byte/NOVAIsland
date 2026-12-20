@@ -1044,6 +1044,13 @@ public partial class IslandWindow : Window
         }
 
         _hotZoneHook.SetZone(left, monitorTop, zone.Width, zone.Height);
+
+        // Control for the experiment: with the island window hidden, anything that still fails to reach the app behind is
+        // not caused by the island window, so it can be attributed to the hook.
+        if (Environment.GetEnvironmentVariable("NOVA_HOTZONE_PROBE_HIDE") == "1" && IsVisible)
+        {
+            Dispatcher.BeginInvoke(new Action(Hide));
+        }
     }
 
     private void UpdateDisplayButtons(int monitorCount)

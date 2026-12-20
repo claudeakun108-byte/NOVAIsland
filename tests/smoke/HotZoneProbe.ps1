@@ -2,6 +2,7 @@
 .SYNOPSIS
   Stage 2B experiment: can a low-level mouse hook detect hover over the hot zone strip while every click and move
   still reaches the application behind? It measures and prints facts; it decides nothing. Do not touch the mouse.
+  Phases: C = control without NOVA, H = hook running with the island window hidden, V = island window visible, no hook.
 #>
 param([Parameter(Mandatory)][string]$Exe, [string]$Out = 'probe-output')
 
@@ -9,21 +10,26 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Nova -Name Probe -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint flags);
+public delegate bool EnumProc(IntPtr hwnd, IntPtr l);
+[DllImport("user32.dll")] public static extern bool EnumThreadWindows(uint thread, EnumProc cb, IntPtr l);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+public static int PostClose(System.Diagnostics.Process p) {
+    int n = 0;
+    foreach (System.Diagnostics.ProcessThread t in p.Threads) EnumThreadWindows((uint)t.Id, (h, l) => { if (PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero)) n++; return true; }, IntPtr.Zero);
+    return n;
+}
 '@
 [void][Nova.Probe]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $report = Join-Path $Out 'hotzone-probe.txt'
-function Say([string]$text) { Write-Host $text; Add-Content -Path $report -Value $text }
 Remove-Item $report -ErrorAction SilentlyContinue
+function Say([string]$text) { Write-Host $text; Add-Content -Path $report -Value $text }
 
 $data = Join-Path $env:LOCALAPPDATA 'NovaIsland'
 $logFile = Join-Path $data 'logs\nova.log'
-Remove-Item (Join-Path $data 'settings.json') -ErrorAction SilentlyContinue
-Remove-Item $logFile -ErrorAction SilentlyContinue
-
+function Reset-State { Remove-Item (Join-Path $data 'settings.json') -ErrorAction SilentlyContinue; Remove-Item $logFile -ErrorAction SilentlyContinue }
 function Read-Log {
     if (-not (Test-Path $logFile)) { return '' }
     try {
@@ -39,14 +45,13 @@ $script:moves = 0
 function Pump([int]$ms) {
     $end = [DateTime]::UtcNow.AddMilliseconds($ms)
     while ([DateTime]::UtcNow -lt $end) {
-        if (([DateTime]::UtcNow - $script:started).TotalSeconds -gt 150) { Say 'WATCHDOG: probe took too long, stopping with partial results'; Get-Process NovaIsland -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0 }
+        if (([DateTime]::UtcNow - $script:started).TotalSeconds -gt 200) { Say 'WATCHDOG: probe took too long, stopping with partial results'; Get-Process NovaIsland -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0 }
         [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15
     }
 }
 function Step([string]$text) { Say ('  [t+{0:N0}s] {1}' -f ([DateTime]::UtcNow - $script:started).TotalSeconds, $text) }
 
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-# Absolute injected move: reaches low-level hooks like a real device. Verified against the real cursor position.
 function Move-Cursor([int]$x, [int]$y) {
     $ax = [int][Math]::Round($x * 65535.0 / ($screen.Width - 1)); $ay = [int][Math]::Round($y * 65535.0 / ($screen.Height - 1))
     [Nova.Probe]::mouse_event(0x8001, $ax, $ay, 0, [IntPtr]::Zero); Pump 100
@@ -66,12 +71,44 @@ function New-Target([bool]$maximizedWindow) {
     $form.Show()
     return $form
 }
+function Close-App($app) {
+    $posted = [Nova.Probe]::PostClose($app)
+    $exited = $app.WaitForExit(8000)
+    Pump 300
+    Say ("  WM_CLOSE posted to $posted window(s); process exited=$exited")
+    if (-not $exited) { Stop-Process $app -Force -ErrorAction SilentlyContinue }
+    return $exited
+}
 
-$env:NOVA_HOTZONE_PROBE = '1'
-$env:NOVA_DISABLE_HOVER = '1'
-Step 'starting target (borderless full screen)'
-$target = New-Target $false
-Pump 500
+# Fixed test points for a zone centred at the top of the screen (the zone is 160x3 at 96 dpi).
+function Zone-Points($x, $y, $w, $h) {
+    $cx = $x + [int]($w / 2); $cy = $y + [int]($h / 2)
+    return @(
+        @('zone centre', $cx, $cy), @('zone left edge', $x, $cy), @('zone right edge', ($x + $w - 1), $cy), @('top row', $cx, $y),
+        @('left of zone', ($x - 20), $cy), @('right of zone', ($x + $w + 20), $cy), @('just below zone', $cx, ($y + $h + 3)),
+        @('pill area', $cx, ($y + 20)), @('panel area', $cx, ($y + 200)), @('far away', 50, 500))
+}
+function Click-Report([string]$label, $points) {
+    $ok = 0; $failed = @()
+    foreach ($p in $points) {
+        $script:downs.Clear(); Click-At $p[1] $p[2]
+        if ($script:downs.Count -gt 0) { $ok++ } else { $failed += "$($p[0]) ($($p[1]),$($p[2]))" }
+    }
+    Say ("  $label clicks forwarded to the app behind: $ok/$($points.Count)" + $(if ($failed.Count) { '; NOT forwarded: ' + ($failed -join ', ') } else { '' }))
+}
+
+# ---------------- C. control: no NOVA at all ----------------
+$x = [int](($screen.Width - 160) / 2); $y = 0; $w = 160; $h = 3
+Say '=== C. control: no NOVA running (proves the harness itself forwards clicks) ==='
+$target = New-Target $false; Pump 800
+Click-Report 'C' (Zone-Points $x $y $w $h)
+$target.Close()
+
+# ---------------- H. hook running, island window hidden ----------------
+Say '=== H. low-level hook running, island window hidden (isolates the hook) ==='
+Reset-State
+$env:NOVA_HOTZONE_PROBE = '1'; $env:NOVA_DISABLE_HOVER = '1'; $env:NOVA_HOTZONE_PROBE_HIDE = '1'
+$target = New-Target $false; Pump 500
 $app = Start-Process -FilePath $Exe -PassThru
 $rect = $null
 for ($i = 0; $i -lt 60 -and -not $rect; $i++) {
@@ -80,7 +117,7 @@ for ($i = 0; $i -lt 60 -and -not $rect; $i++) {
     if ($m.Success) { $rect = $m }
 }
 if (-not $rect) { Say 'RESULT: probe rect never logged; the app did not start the probe'; Stop-Process $app -Force; exit 0 }
-Pump 1500
+Pump 2000
 $x = [int]$rect.Groups[1].Value; $y = [int]$rect.Groups[2].Value; $w = [int]$rect.Groups[3].Value; $h = [int]$rect.Groups[4].Value
 $cx = $x + [int]($w / 2); $cy = $y + [int]($h / 2)
 Say ("zone: x=$x y=$y w=$w h=$h dpi=$($rect.Groups[5].Value); screen=$($screen.Width)x$($screen.Height); monitors=" + [System.Windows.Forms.Screen]::AllScreens.Count)
@@ -89,29 +126,15 @@ Say ("selfcheck: " + [regex]::Match((Read-Log), 'HOTZONE selfcheck[^\r\n]*').Val
 
 function Run-Round([string]$label) {
     Say "--- $label ---"
-    # 1. hover over the zone is detected
     Move-Cursor 50 500
-    $enters = Hook-Count 'ENTER'
-    $script:moves = 0
-    Move-Cursor $cx $cy
-    Move-Cursor ($cx + 3) $cy
+    $enters = Hook-Count 'ENTER'; $script:moves = 0
+    Move-Cursor $cx $cy; Move-Cursor ($cx + 3) $cy
     $pos = [System.Windows.Forms.Cursor]::Position
     $entered = (Hook-Count 'ENTER') - $enters
     Say ("1 hover: cursor at $($pos.X),$($pos.Y); hook ENTER events +$entered -> " + $(if ($entered -ge 1) { 'DETECTED' } else { 'NOT DETECTED' }))
     Say ("  app behind also received $($script:moves) mouse move(s) -> " + $(if ($script:moves -gt 0) { 'hover reaches the app behind' } else { 'NO HOVER at the app behind' }))
-
-    # 2. click at the same coordinates is forwarded
-    $script:downs.Clear()
-    Click-At $cx $cy
-    Say ("2 click inside the zone ($cx,$cy): app behind got $($script:downs.Count) click(s) -> " + $(if ($script:downs.Count -gt 0) { 'FORWARDED' } else { 'NOT FORWARDED' }))
-    $blocked = 0
-    foreach ($p in @(@($x, $cy), @(($x + $w - 1), $cy), @($cx, $y), @(($x - 20), $cy), @(($x + $w + 20), $cy), @($cx, ($y + $h + 3)), @($cx, ($y + 20)), @($cx, ($y + 200)), @(50, 500))) {
-        $script:downs.Clear(); Click-At $p[0] $p[1]
-        if ($script:downs.Count -eq 0) { $blocked++; Say "  click at $($p[0]),$($p[1]) was NOT forwarded" }
-    }
-    Say "  9 more clicks (zone edges, around the zone, pill and panel area, far away): $blocked not forwarded"
-
-    # 3. no false trigger when moving outside the zone
+    Say '2 clicks (same coordinates as the hover):'
+    Click-Report 'H' (Zone-Points $x $y $w $h)
     Move-Cursor 50 500
     $enters = Hook-Count 'ENTER'
     foreach ($row in @(0, ($y + $h + 2), ($y + $h + 40))) {
@@ -120,51 +143,52 @@ function Run-Round([string]$label) {
             Move-Cursor $px $row
         }
     }
-    Move-Cursor $cx ($y + $h + 4)
-    Move-Cursor $cx ($y + $h + 30)
+    Move-Cursor $cx ($y + $h + 4); Move-Cursor $cx ($y + $h + 30)
     $spurious = (Hook-Count 'ENTER') - $enters
     Say ("3 false triggers moving outside the zone (3 rows, just below the zone included): $spurious ENTER event(s) -> " + $(if ($spurious -eq 0) { 'NONE' } else { 'UNEXPECTED' }))
 }
-
-Run-Round 'A. full-screen app behind (borderless)'
-$target.Close()
-Step 'starting target (maximized window with title bar)'
-$target = New-Target $true
-Pump 1000
-Run-Round 'B. maximized window with title bar behind'
-
-# 5. CPU and objects under continuous movement
-$proc = Get-Process -Id $app.Id
-$user0 = [Nova.Probe]::GetGuiResources($proc.Handle, 1); $h0 = $proc.HandleCount
-$idle0 = $proc.TotalProcessorTime; Pump 5000; $proc.Refresh()
-$idleCpu = ($proc.TotalProcessorTime - $idle0).TotalMilliseconds / 5000 * 100 / [Environment]::ProcessorCount
-$cpu0 = $proc.TotalProcessorTime; $t0 = [DateTime]::UtcNow; $n = 0
-while (([DateTime]::UtcNow - $t0).TotalSeconds -lt 8) {
-    for ($px = 10; $px -lt ($screen.Width - 10); $px += 6) { [Nova.Probe]::mouse_event(0x8001, [int]($px * 65535.0 / ($screen.Width - 1)), [int]((($n % 3) * 3) * 65535.0 / ($screen.Height - 1)), 0, [IntPtr]::Zero); $n++ }
-    [System.Windows.Forms.Application]::DoEvents()
+function Sweep-Cpu($proc, [string]$label) {
+    $user0 = [Nova.Probe]::GetGuiResources($proc.Handle, 1); $h0 = $proc.HandleCount
+    $idle0 = $proc.TotalProcessorTime; Pump 5000; $proc.Refresh()
+    $idleCpu = ($proc.TotalProcessorTime - $idle0).TotalMilliseconds / 5000 * 100 / [Environment]::ProcessorCount
+    $cpu0 = $proc.TotalProcessorTime; $t0 = [DateTime]::UtcNow; $n = 0
+    while (([DateTime]::UtcNow - $t0).TotalSeconds -lt 8) {
+        for ($px = 10; $px -lt ($screen.Width - 10); $px += 6) { [Nova.Probe]::mouse_event(0x8001, [int]($px * 65535.0 / ($screen.Width - 1)), [int]((($n % 3) * 3) * 65535.0 / ($screen.Height - 1)), 0, [IntPtr]::Zero); $n++ }
+        [System.Windows.Forms.Application]::DoEvents()
+    }
+    $proc.Refresh()
+    $wall = ([DateTime]::UtcNow - $t0).TotalMilliseconds
+    $moveCpu = ($proc.TotalProcessorTime - $cpu0).TotalMilliseconds / $wall * 100 / [Environment]::ProcessorCount
+    Say ('5 {0}: idle CPU {1:N2}% of the machine; during {2} injected moves in 8 s ({3:N0}/s, far above a real mouse): {4:N2}%' -f $label, $idleCpu, $n, ($n / 8), $moveCpu)
+    Say ("  USER objects $user0 -> $([Nova.Probe]::GetGuiResources($proc.Handle, 1)); handles $h0 -> $($proc.HandleCount); alive: $(-not $proc.HasExited)")
 }
-$proc.Refresh()
-$wall = ([DateTime]::UtcNow - $t0).TotalMilliseconds
-$moveCpu = ($proc.TotalProcessorTime - $cpu0).TotalMilliseconds / $wall * 100 / [Environment]::ProcessorCount
-Say ('5 idle CPU of NovaIsland with hook: {0:N2}% of the machine; during {1} injected moves in 8 s: {2:N2}%' -f $idleCpu, $n, $moveCpu)
-Say ("  USER objects $user0 -> $([Nova.Probe]::GetGuiResources($proc.Handle, 1)); handles $h0 -> $($proc.HandleCount); app alive: $(-not $proc.HasExited)")
 
-# 7. other applications: moves, clicks and cursor position stay correct
-Step 'interference check'
+Run-Round 'H-A. full-screen app behind (borderless)'
+$target.Close(); $target = New-Target $true; Pump 1000
+Run-Round 'H-B. maximized window with title bar behind'
+Sweep-Cpu (Get-Process -Id $app.Id) 'H (hook, window hidden)'
 Move-Cursor 300 300
 $pos = [System.Windows.Forms.Cursor]::Position
-Say ("7 cursor placed at 300,300 reads back as $($pos.X),$($pos.Y)")
+Say ("7 cursor placed at 300,300 reads back as $($pos.X),$($pos.Y) (other input unaffected)")
 $target.Close()
-
-# 6. graceful close releases the hook
-Step 'closing the app'
-$closed = $app.CloseMainWindow()
-$exited = $app.WaitForExit(8000)
-Pump 500
+Step 'closing the app (H)'
+$exited = Close-App $app
 $text = Read-Log
-$summary = [regex]::Match($text, 'HOTZONE hook summary[^\r\n]*').Value
-Say ("6 CloseMainWindow sent=$closed; process exited=$exited; hook released: " + ($text -match 'HOTZONE hook released=True'))
-Say "  $summary"
-if (-not $exited) { Stop-Process $app -Force -ErrorAction SilentlyContinue }
+Say ("6 hook released on close: " + ($text -match 'HOTZONE hook released=True') + "; " + [regex]::Match($text, 'HOTZONE hook summary[^\r\n]*').Value)
+
+# ---------------- V. island window visible, no hook ----------------
+Say '=== V. island window visible, NO hook (what the existing host window does to clicks) ==='
+Reset-State
+Remove-Item Env:NOVA_HOTZONE_PROBE, Env:NOVA_HOTZONE_PROBE_HIDE -ErrorAction SilentlyContinue
+$target = New-Target $false; Pump 500
+$app = Start-Process -FilePath $Exe -PassThru
+$placed = $false
+for ($i = 0; $i -lt 60 -and -not $placed; $i++) { Pump 500; $placed = (Read-Log) -match 'Placed ' }
+Pump 2000
+Say ("island placed: $placed; " + [regex]::Match((Read-Log), 'Placed [^\r\n]*').Value)
+Click-Report 'V' (Zone-Points $x $y $w $h)
+Sweep-Cpu (Get-Process -Id $app.Id) 'V (no hook, window visible)'
+$target.Close()
+[void](Close-App $app)
 Say 'Probe finished (experiment: always exits 0).'
 exit 0
