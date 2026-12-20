@@ -40,8 +40,6 @@ function Read-Log {
 function Hook-Count([string]$kind) { ([regex]::Matches((Read-Log), "HOTZONE $kind #(\d+)") | Measure-Object).Count }
 
 $script:started = [DateTime]::UtcNow
-$script:downs = [System.Collections.Generic.List[string]]::new()
-$script:moves = 0
 function Pump([int]$ms) {
     $end = [DateTime]::UtcNow.AddMilliseconds($ms)
     while ([DateTime]::UtcNow -lt $end) {
@@ -61,16 +59,24 @@ function Click-At([int]$x, [int]$y) {
     [Nova.Probe]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Pump 60
     [Nova.Probe]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Pump 250
 }
-function New-Target([bool]$maximizedWindow) {
-    $form = [System.Windows.Forms.Form]::new()
-    $form.BackColor = [System.Drawing.Color]::DimGray
-    if ($maximizedWindow) { $form.WindowState = 'Maximized'; $form.Text = 'Probe target (maximized window with title bar)' }
-    else { $form.FormBorderStyle = 'None'; $form.StartPosition = 'Manual'; $form.Bounds = $screen }
-    $form.add_MouseDown({ $script:downs.Add(('{0},{1}' -f [System.Windows.Forms.Cursor]::Position.X, [System.Windows.Forms.Cursor]::Position.Y)) })
-    $form.add_MouseMove({ $script:moves++ })
-    $form.Show()
-    return $form
+$script:targetProc = $null
+$script:stateFile = Join-Path $Out 'target-state.txt'
+function Read-Target {
+    for ($i = 0; $i -lt 5; $i++) {
+        try { $t = (Get-Content $script:stateFile -Raw -ErrorAction Stop).Trim().Split(' '); if ($t.Count -eq 3) { return @{ Moves = [long]$t[1]; Downs = [long]$t[2] } } } catch { }
+        Start-Sleep -Milliseconds 20
+    }
+    return @{ Moves = -1; Downs = -1 }
 }
+function Start-Target([string]$mode) {
+    Remove-Item $script:stateFile -ErrorAction SilentlyContinue
+    $pwsh = (Get-Process -Id $PID).Path
+    $script:targetProc = Start-Process -FilePath $pwsh -ArgumentList @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'ProbeTarget.ps1'), $mode, $script:stateFile) -PassThru
+    for ($i = 0; $i -lt 60 -and -not (Test-Path $script:stateFile); $i++) { Pump 250 }
+    Pump 800
+    Step "target window '$mode' ready: $(Test-Path $script:stateFile)"
+}
+function Stop-Target { if ($script:targetProc) { Stop-Process -Id $script:targetProc.Id -Force -ErrorAction SilentlyContinue; $script:targetProc = $null }; Pump 300 }
 function Close-App($app) {
     $posted = [Nova.Probe]::PostClose($app)
     $exited = $app.WaitForExit(8000)
@@ -91,8 +97,8 @@ function Zone-Points($x, $y, $w, $h) {
 function Click-Report([string]$label, $points) {
     $ok = 0; $failed = @()
     foreach ($p in $points) {
-        $script:downs.Clear(); Click-At $p[1] $p[2]
-        if ($script:downs.Count -gt 0) { $ok++ } else { $failed += "$($p[0]) ($($p[1]),$($p[2]))" }
+        $before = (Read-Target).Downs; Click-At $p[1] $p[2]; Pump 150
+        if ((Read-Target).Downs -gt $before) { $ok++ } else { $failed += "$($p[0]) ($($p[1]),$($p[2]))" }
     }
     Say ("  $label clicks forwarded to the app behind: $ok/$($points.Count)" + $(if ($failed.Count) { '; NOT forwarded: ' + ($failed -join ', ') } else { '' }))
 }
@@ -100,15 +106,18 @@ function Click-Report([string]$label, $points) {
 # ---------------- C. control: no NOVA at all ----------------
 $x = [int](($screen.Width - 160) / 2); $y = 0; $w = 160; $h = 3
 Say '=== C. control: no NOVA running (proves the harness itself forwards clicks) ==='
-$target = New-Target $false; Pump 800
-Click-Report 'C' (Zone-Points $x $y $w $h)
-$target.Close()
+Start-Target 'borderless'
+Click-Report 'C (borderless target)' (Zone-Points $x $y $w $h)
+Stop-Target
+Start-Target 'maximized'
+Click-Report 'C (maximized target, title bar)' (Zone-Points $x $y $w $h)
+Stop-Target
 
 # ---------------- H. hook running, island window hidden ----------------
 Say '=== H. low-level hook running, island window hidden (isolates the hook) ==='
 Reset-State
 $env:NOVA_HOTZONE_PROBE = '1'; $env:NOVA_DISABLE_HOVER = '1'; $env:NOVA_HOTZONE_PROBE_HIDE = '1'
-$target = New-Target $false; Pump 500
+Start-Target 'borderless'
 $app = Start-Process -FilePath $Exe -PassThru
 $rect = $null
 for ($i = 0; $i -lt 60 -and -not $rect; $i++) {
@@ -127,12 +136,12 @@ Say ("selfcheck: " + [regex]::Match((Read-Log), 'HOTZONE selfcheck[^\r\n]*').Val
 function Run-Round([string]$label) {
     Say "--- $label ---"
     Move-Cursor 50 500
-    $enters = Hook-Count 'ENTER'; $script:moves = 0
-    Move-Cursor $cx $cy; Move-Cursor ($cx + 3) $cy
+    $enters = Hook-Count 'ENTER'; $moves0 = (Read-Target).Moves
+    Move-Cursor $cx $cy; Move-Cursor ($cx + 3) $cy; Pump 200
     $pos = [System.Windows.Forms.Cursor]::Position
     $entered = (Hook-Count 'ENTER') - $enters
     Say ("1 hover: cursor at $($pos.X),$($pos.Y); hook ENTER events +$entered -> " + $(if ($entered -ge 1) { 'DETECTED' } else { 'NOT DETECTED' }))
-    Say ("  app behind also received $($script:moves) mouse move(s) -> " + $(if ($script:moves -gt 0) { 'hover reaches the app behind' } else { 'NO HOVER at the app behind' }))
+    Say ("  app behind also received $((Read-Target).Moves - $moves0) mouse move(s) (client or title bar) -> " + $(if ((Read-Target).Moves -gt $moves0) { 'hover reaches the app behind' } else { 'NO HOVER at the app behind' }))
     Say '2 clicks (same coordinates as the hover):'
     Click-Report 'H' (Zone-Points $x $y $w $h)
     Move-Cursor 50 500
@@ -164,13 +173,13 @@ function Sweep-Cpu($proc, [string]$label) {
 }
 
 Run-Round 'H-A. full-screen app behind (borderless)'
-$target.Close(); $target = New-Target $true; Pump 1000
+Stop-Target; Start-Target 'maximized'
 Run-Round 'H-B. maximized window with title bar behind'
 Sweep-Cpu (Get-Process -Id $app.Id) 'H (hook, window hidden)'
 Move-Cursor 300 300
 $pos = [System.Windows.Forms.Cursor]::Position
 Say ("7 cursor placed at 300,300 reads back as $($pos.X),$($pos.Y) (other input unaffected)")
-$target.Close()
+Stop-Target
 Step 'closing the app (H)'
 $exited = Close-App $app
 $text = Read-Log
@@ -180,7 +189,7 @@ Say ("6 hook released on close: " + ($text -match 'HOTZONE hook released=True') 
 Say '=== V. island window visible, NO hook (what the existing host window does to clicks) ==='
 Reset-State
 Remove-Item Env:NOVA_HOTZONE_PROBE, Env:NOVA_HOTZONE_PROBE_HIDE -ErrorAction SilentlyContinue
-$target = New-Target $false; Pump 500
+Start-Target 'borderless'
 $app = Start-Process -FilePath $Exe -PassThru
 $placed = $false
 for ($i = 0; $i -lt 60 -and -not $placed; $i++) { Pump 500; $placed = (Read-Log) -match 'Placed ' }
@@ -188,7 +197,7 @@ Pump 2000
 Say ("island placed: $placed; " + [regex]::Match((Read-Log), 'Placed [^\r\n]*').Value)
 Click-Report 'V' (Zone-Points $x $y $w $h)
 Sweep-Cpu (Get-Process -Id $app.Id) 'V (no hook, window visible)'
-$target.Close()
+Stop-Target
 [void](Close-App $app)
 Say 'Probe finished (experiment: always exits 0).'
 exit 0
